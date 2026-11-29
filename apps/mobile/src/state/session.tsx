@@ -67,3 +67,8 @@ export function useSession(): SessionState {
   if (!v) throw new Error("useSession must be used inside SessionProvider");
   return v;
 }
+
+/** The garage the user is working in (first membership for now; a garage switcher comes later). */
+export function useGarage(): Membership | null {
+  return useSession().memberships[0] ?? null;
+}

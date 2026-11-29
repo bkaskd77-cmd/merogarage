@@ -84,6 +84,10 @@ describe("roles", () => {
     expect(can("manager", "garage.manage")).toBe(false);
     expect(can("mechanic", "payment.record")).toBe(false);
     expect(can("cashier", "payment.record")).toBe(true);
+    expect(can("owner", "customer.archive")).toBe(true);
+    expect(can("manager", "customer.archive")).toBe(true);
+    expect(can("mechanic", "customer.archive")).toBe(false);
+    expect(can("cashier", "customer.archive")).toBe(false);
   });
   it("stops managers from creating owners or managers", () => {
     expect(canAssignRole("manager", "mechanic")).toBe(true);

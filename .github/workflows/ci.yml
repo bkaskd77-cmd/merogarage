@@ -22,6 +22,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run test
+      - name: SQL plate tests match the shared fixture
+        run: node scripts/gen-plate-sql-test.mjs && git diff --exit-code supabase/tests/database/plate_key.test.sql
       - name: Dependency audit (high and critical fail the build)
         run: npm audit --audit-level=high --omit=dev
 

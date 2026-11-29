@@ -4,6 +4,12 @@ export function errorKey(err: unknown): string {
   const msg = (e?.message ?? "").toLowerCase();
   if (msg.includes("too_many_garages")) return "errors.too_many_garages";
   if (msg.includes("sms_disabled_in_dev")) return "errors.test_numbers_only";
+  if (msg.includes("plate_invalid")) return "errors.plate.invalid";
+  if (msg.includes("attributes_invalid")) return "errors.vehicle.invalid";
+  if (msg.includes("customers_org_phone_uq")) return "errors.phone_exists";
+  if (msg.includes("assets_org_ident_uq")) return "errors.plate_exists";
+  if (e?.code === "42501" || msg.includes("forbidden") || msg.includes("permission denied")) return "errors.forbidden";
+  if (e?.code === "P0002" || msg.includes("not_found")) return "errors.notFound";
   if (e?.status === 429 || msg.includes("rate limit") || msg.includes("too many")) return "errors.rate_limited";
   if (msg.includes("token has expired") || (msg.includes("invalid") && msg.includes("otp"))) return "errors.code.invalid";
   if (msg.includes("network") || msg.includes("fetch")) return "errors.network";

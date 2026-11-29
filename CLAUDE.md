@@ -70,9 +70,9 @@ TypeScript everywhere. Expo (React Native, Android first) in `apps/mobile`, Next
 - Ask the owner before adding new paid services, changing the data model's privacy rules, or anything touching money flows.
 
 ## Commands
-(fill in once the repo is scaffolded)
-- install:
-- dev (mobile / web):
-- test:
-- typecheck / lint:
-- db migrate / reset (local):
+- install: `npm install` (root; npm workspaces)
+- dev (mobile): `cd apps/mobile` then `npx expo start` (Expo Go; `--tunnel` if the phone can't connect)
+- all checks: `npm run check` (typecheck + lint + unit tests); bundle check: `npx expo export --platform android` in `apps/mobile`
+- plate normalizer: edit `packages/core/test/fixtures/plates.json` first, then `node scripts/gen-plate-sql-test.mjs` (regenerates the SQL test; CI fails if it's stale). TS (`packages/core/src/plate.ts`) and SQL (`private.plate_key`) must stay identical.
+- db tests: CI runs `supabase test db`. Without Docker, convert a test with `node scripts/hosted-test.mjs <file>` and run it on the **dev** project (it rolls back and leaves nothing).
+- db migrate: add a file in `supabase/migrations/`, apply it to dev with the same name; never edit an applied migration (add a new one).

@@ -1,0 +1,175 @@
+import {
+  can,
+  FUELS,
+  isRecognizedPlate,
+  nepalMobileSchema,
+  plateSchema,
+  VEHICLE_KINDS,
+  vehicleAttributesSchema,
+  type Fuel,
+  type VehicleKind,
+} from "@garage/core";
+import { router, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { ActivityIndicator, Alert, Linking } from "react-native";
+import { errorKey } from "../../lib/errors";
+import { nationalPhone, plateText, uiLang, vehicleLine } from "../../lib/format";
+import { archiveVehicle, changeOwner, getVehicle, updateVehicle, type Vehicle } from "../../lib/vehicles";
+import { useGarage } from "../../state/session";
+import { Button, Choices, Field, Heading, Item, Note, Screen } from "../../ui/kit";
+
+type Mode = "view" | "edit" | "owner";
+
+export default function VehiclePage() {
+  const { t, i18n } = useTranslation();
+  const lang = uiLang(i18n.language);
+  const { id, notice } = useLocalSearchParams<{ id: string; notice?: string }>();
+  const garage = useGarage();
+  const [v, setV] = useState<Vehicle | null | undefined>(undefined);
+  const [mode, setMode] = useState<Mode>("view");
+  const [error, setError] = useState<string | null>(null);
+
+  const reload = useCallback(async () => {
+    try {
+      setV(await getVehicle(id));
+    } catch (e) {
+      setError(t(errorKey(e)));
+      setV(null);
+    }
+  }, [id, t]);
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  if (v === undefined) return <ActivityIndicator style={{ flex: 1 }} size="large" />;
+  if (v === null) {
+    return (
+      <Screen title={t("vehicle.title")}>
+        <Note tone="danger">{error ?? t("errors.notFound")}</Note>
+        <Button variant="link" title={t("common.cancel")} onPress={() => router.back()} />
+      </Screen>
+    );
+  }
+
+  const done = async () => {
+    setMode("view");
+    await reload();
+  };
+  if (mode === "edit") return <EditVehicle v={v} onDone={done} />;
+  if (mode === "owner") return <ChangeOwner v={v} onDone={done} />;
+
+  const canArchive = !!garage && can(garage.role, "customer.archive");
+  const archive = () =>
+    Alert.alert(t("vehicle.archive"), t("vehicle.archiveConfirm"), [
+      { text: t("common.cancel"), style: "cancel" },
+      {
+        text: t("common.yes"),
+        style: "destructive",
+        onPress: () => {
+          archiveVehicle(v.id)
+            .then(() => router.back())
+            .catch((e) => setError(t(errorKey(e))));
+        },
+      },
+    ]);
+
+  return (
+    <Screen title={plateText(v.identifier_key, lang)}>
+      {notice === "exists" ? <Note>{t("vehicle.alreadySaved")}</Note> : null}
+      {!isRecognizedPlate(v.identifier_key) ? <Note tone="danger">{t("vehicle.checkPlate")}</Note> : null}
+      <Note>{[vehicleLine(v.attributes, t), v.attributes.fuel ? t(`vehicle.fuels.${v.attributes.fuel}`) : ""].filter(Boolean).join(" · ")}</Note>
+      {v.notes ? <Note>{v.notes}</Note> : null}
+      {error ? <Note tone="danger">{error}</Note> : null}
+      {v.customer ? (
+        <>
+          <Heading>{t("vehicle.owner")}</Heading>
+          <Item
+            title={v.customer.name}
+            subtitle={nationalPhone(v.customer.phone)}
+            onPress={() => router.push({ pathname: "/customer/[id]", params: { id: v.customer!.id } })}
+          />
+          <Button title={t("customer.call")} onPress={() => void Linking.openURL(`tel:${v.customer!.phone}`)} />
+        </>
+      ) : null}
+      <Button variant="link" title={t("common.edit")} onPress={() => setMode("edit")} />
+      <Button variant="link" title={t("vehicle.changeOwner")} onPress={() => setMode("owner")} />
+      <Heading>{t("vehicle.history")}</Heading>
+      <Note>{t("vehicle.noJobs")}</Note>
+      {canArchive ? <Button variant="link" title={t("vehicle.archive")} onPress={archive} /> : null}
+    </Screen>
+  );
+}
+
+function EditVehicle({ v, onDone }: { v: Vehicle; onDone: () => void }) {
+  const { t } = useTranslation();
+  const [plate, setPlate] = useState(v.identifier_raw);
+  const [kind, setKind] = useState<VehicleKind>(v.attributes.kind ?? "two_wheeler");
+  const [fuel, setFuel] = useState<Fuel>(v.attributes.fuel ?? "petrol");
+  const [make, setMake] = useState(v.attributes.make ?? "");
+  const [model, setModel] = useState(v.attributes.model ?? "");
+  const [notes, setNotes] = useState(v.notes ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function save() {
+    const p = plateSchema.safeParse(plate);
+    const a = vehicleAttributesSchema.safeParse({ kind, fuel, make: make.trim() || undefined, model: model.trim() || undefined });
+    if (!p.success) return setError(t("errors.plate.invalid"));
+    if (!a.success) return setError(t("errors.vehicle.invalid"));
+    setBusy(true);
+    try {
+      await updateVehicle(v.id, { identifier_raw: p.data.raw, attributes: a.data, notes: notes.trim() || null });
+      onDone();
+    } catch (e) {
+      setError(t(errorKey(e)));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Screen title={t("common.edit")}>
+      <Field label={t("vehicle.plate")} value={plate} onChangeText={setPlate} autoCapitalize="characters" autoCorrect={false} maxLength={40} />
+      <Choices label={t("vehicle.kind")} options={VEHICLE_KINDS.map((k) => ({ value: k, label: t(`vehicle.kinds.${k}`) }))} value={kind} onChange={setKind} />
+      <Choices label={t("vehicle.fuel")} options={FUELS.map((f) => ({ value: f, label: t(`vehicle.fuels.${f}`) }))} value={fuel} onChange={setFuel} />
+      <Field label={t("vehicle.make")} value={make} onChangeText={setMake} maxLength={40} />
+      <Field label={t("vehicle.model")} value={model} onChangeText={setModel} maxLength={60} />
+      <Field label={t("common.notes")} value={notes} onChangeText={setNotes} maxLength={500} multiline />
+      {error ? <Note tone="danger">{error}</Note> : null}
+      <Button title={t("common.save")} onPress={save} busy={busy} />
+      <Button variant="link" title={t("common.cancel")} onPress={onDone} />
+    </Screen>
+  );
+}
+
+function ChangeOwner({ v, onDone }: { v: Vehicle; onDone: () => void }) {
+  const { t } = useTranslation();
+  const [phone, setPhone] = useState("");
+  const [name, setName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function save() {
+    const p = nepalMobileSchema.safeParse(phone);
+    if (!p.success) return setError(t("errors.phone.invalid"));
+    if (!name.trim()) return setError(t("errors.customer_name.required"));
+    setBusy(true);
+    try {
+      await changeOwner(v.id, p.data, name.trim());
+      onDone();
+    } catch (e) {
+      setError(t(errorKey(e)));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Screen title={t("vehicle.changeOwner")}>
+      <Field label={t("customer.phone")} value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={16} />
+      <Field label={t("customer.name")} value={name} onChangeText={setName} maxLength={80} />
+      {error ? <Note tone="danger">{error}</Note> : null}
+      <Button title={t("common.save")} onPress={save} busy={busy} />
+      <Button variant="link" title={t("common.cancel")} onPress={onDone} />
+    </Screen>
+  );
+}

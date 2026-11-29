@@ -3,6 +3,9 @@ One line per decision: date, decision, why. Newest first.
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-11-29 | Step 2 security rules read the user's garages **once per query** (`private.my_org_ids()` + `= any`) instead of a check per row. Search with 20,000 vehicles in one garage: ~650 ms → 21–44 ms; 200 vehicles: 1–5 ms. Same 36 security tests pass. Use this pattern for all new org tables. | Built for scale |
+| 2026-11-29 | `global_vehicles` has RLS on and **no policies** on purpose (apps can't read or write it; only server triggers do). The advisor's INFO note about it is expected. | Privacy: nothing shown across garages |
+| 2026-11-29 | Plate normalizer exists twice (TypeScript for the app/offline, SQL for the server), kept identical by one shared fixture (90 cases) that CI runs against both. | Same rules everywhere; server never trusts the app |
 | 2026-11-29 | Step 2: new vehicle needs **plate + phone + name**; SMS reminder consent asked at add (off by default, who/when stored); each vehicle silently linked to `global_vehicles` by plate (no personal data, nothing shown across garages until consent-based history). | Owner's choices |
 | 2026-11-29 | **SMS channel is an open major decision**: whether to use bulk SMS at all and, if yes, which provider. Decide before Step 5 (reminders) and before real logins in the pilot. **Not Twilio for production** (too expensive); Twilio is acceptable for testing only. Code stays behind our own `messaging` interface. | Owner's decision; cost and reach decide it |
 | 2026-11-29 | Dev login = fixed **test phone numbers** (no SMS sent) + a Postgres Send-SMS hook `private.dev_block_sms` that refuses every other number. Prod gets the real SMS provider and neither of these. Hosted auth settings live in the dashboard for now (steps in `docs/setup-accounts.md`). | No cost, no real people in dev (rule 11) |

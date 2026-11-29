@@ -1,6 +1,6 @@
 # Step 2 spec: Customers & vehicles
 
-Owner: Claude (PM/architect) · Reviewer/approver: you · Status: **Draft for review** · 29 Nov 2026
+Owner: Claude (PM/architect) · Reviewer/approver: you · Status: **Built, in review** (branch `step-2-customers-vehicles`) · 29 Nov 2026
 Pain solved: records live in paper notebooks; no history per vehicle (see `mvp.md`).
 Owner decisions (29 Nov): plate + phone + name required · consent asked now (off by default) · silent cross-garage link now.
 
@@ -53,9 +53,9 @@ Turns any way of writing a plate into one key, so the same vehicle is always fou
 - The plate key is computed **on the server** (trigger), never trusted from the app. Every create/edit/archive is written to `audit_log`.
 
 ## 7. Done when
-- [ ] Plate normalizer: 60+ test cases pass in TypeScript **and** SQL.
-- [ ] Security tests: garage B cannot see, add or change garage A's customers, vehicles or consents; mechanic cannot archive; anonymous users get nothing.
-- [ ] 200 fake vehicles seeded in dev; search answers in under 1 second.
-- [ ] Add vehicle + new customer in under 30 seconds on a cheap Android phone.
-- [ ] Every new string in Nepali and English; typecheck, lint, tests and CI all green.
-- [ ] Security advisor shows no new warnings.
+- [x] Plate normalizer: 90 test cases pass in TypeScript **and** SQL (dev DB).
+- [x] Security tests: 36/36 pass on dev (garage B blocked; mechanic can't archive; anonymous gets nothing).
+- [x] Search under 1 second: 1–5 ms with 200 vehicles, 21–44 ms with 20,000 (measured on dev, rolled back). Persistent seed: `supabase/seed/dev_vehicles.sql`, run after the first test login.
+- [ ] Add vehicle + new customer in under 30 seconds on a cheap Android phone (needs the test login on a phone).
+- [x] Every new string in Nepali and English; typecheck, lint, 138 unit tests and Android bundle build pass locally. CI runs on push.
+- [x] Security advisor: no new warnings (one expected INFO for `global_vehicles`).

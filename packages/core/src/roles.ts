@@ -6,6 +6,7 @@ export const PERMISSIONS = [
   "garage.manage", // garage profile, plan, delete
   "staff.manage", // invite/remove staff, change roles
   "customer.write",
+  "customer.archive", // hide customers/vehicles (never hard-deleted)
   "job.write",
   "payment.record",
   "reminder.send",
@@ -15,7 +16,7 @@ export type Permission = (typeof PERMISSIONS)[number];
 
 const MATRIX: Record<Role, readonly Permission[]> = {
   owner: PERMISSIONS,
-  manager: ["staff.manage", "customer.write", "job.write", "payment.record", "reminder.send", "report.view"],
+  manager: ["staff.manage", "customer.write", "customer.archive", "job.write", "payment.record", "reminder.send", "report.view"],
   mechanic: ["customer.write", "job.write"],
   cashier: ["customer.write", "payment.record", "report.view"],
 };

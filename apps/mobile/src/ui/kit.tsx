@@ -40,6 +40,48 @@ export function Button({ title, onPress, busy, variant = "primary" }: { title: s
   );
 }
 
+/** A row of choice pills (one selected). Big tap targets for cheap phones. */
+export function Choices<T extends string>({ label, options, value, onChange }: { label: string; options: ReadonlyArray<{ value: T; label: string }>; value: T | undefined; onChange: (v: T) => void }) {
+  return (
+    <View style={s.field}>
+      <Text style={s.label}>{label}</Text>
+      <View style={s.chips}>
+        {options.map((o) => {
+          const on = o.value === value;
+          return (
+            <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="radio" accessibilityState={{ selected: on }} style={[s.chip, on && s.chipOn]}>
+              <Text style={[s.chipText, on && s.chipTextOn]}>{o.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+export function Check({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <Pressable onPress={() => onChange(!value)} accessibilityRole="checkbox" accessibilityState={{ checked: value }} style={s.check}>
+      <View style={[s.box, value && s.boxOn]}>{value ? <Text style={s.tick}>✓</Text> : null}</View>
+      <Text style={s.checkText}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** Tappable list row: bold title, small subtitle. */
+export function Item({ title, subtitle, onPress }: { title: string; subtitle?: string; onPress?: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole={onPress ? "button" : undefined} style={({ pressed }) => [s.item, pressed && onPress && s.buttonPressed]}>
+      <Text style={s.itemTitle}>{title}</Text>
+      {subtitle ? <Text style={s.itemSub}>{subtitle}</Text> : null}
+    </Pressable>
+  );
+}
+
+export function Heading({ children }: { children: ReactNode }) {
+  return <Text style={s.heading}>{children}</Text>;
+}
+
 export function Note({ children, tone = "muted" }: { children: ReactNode; tone?: "muted" | "danger" }) {
   return <Text style={[s.note, tone === "danger" && { color: colors.danger }]}>{children}</Text>;
 }
@@ -59,4 +101,18 @@ const s = StyleSheet.create({
   link: { paddingVertical: 10, alignItems: "center" },
   linkText: { color: colors.primary, fontSize: 16, fontWeight: "600" },
   note: { fontSize: 15, color: colors.muted, lineHeight: 22 },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  chip: { borderWidth: 1.5, borderColor: colors.border, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 10, minHeight: 44, justifyContent: "center" },
+  chipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
+  chipText: { fontSize: 16, color: colors.text },
+  chipTextOn: { color: "#fff", fontWeight: "700" },
+  check: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8, minHeight: 44 },
+  box: { width: 28, height: 28, borderRadius: 6, borderWidth: 2, borderColor: colors.border, alignItems: "center", justifyContent: "center" },
+  boxOn: { backgroundColor: colors.primary, borderColor: colors.primary },
+  tick: { color: "#fff", fontSize: 18, fontWeight: "700" },
+  checkText: { flex: 1, fontSize: 16, color: colors.text, lineHeight: 22 },
+  item: { borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 14, gap: 4, minHeight: 56 },
+  itemTitle: { fontSize: 18, fontWeight: "700", color: colors.text },
+  itemSub: { fontSize: 15, color: colors.muted },
+  heading: { fontSize: 18, fontWeight: "700", color: colors.text, marginTop: 8 },
 });
