@@ -63,7 +63,7 @@ Payments, receipt, udharo (Step 4) · automatic SMS (Step 5, SMS channel still o
 ## 9. Build parts (each reviewed before the next)
 - **Part A:** jobs, lines, status, events, Jobs tab, job card, price suggestions, money tests, security tests. **Built:** 47 unit tests (money, status rules, schemas) + 41 database tests pass on dev; no new advisor warnings. Dates in the job card are shown as relative ("Today 15:30", "2 days ago"); BS calendar dates arrive with receipts (Step 4).
 - **Part B:** link tokens, the public read/approve functions, the Vercel link page (`apps/web`), Share button, approval badges. **Built:** 33 link tests on dev; page checked end to end on a phone-sized screen (Nepali and English, approve, headers, fake link → 404); 12 web tests. Waits for the owner's Vercel project for the live address.
-- **Part C:** photos (private bucket, compression, signed links).
+- **Part C:** photos (private bucket, compression, signed links). **Built:** private `job-photos` bucket (JPEG only, 500 KB max), files at garage/job/photo.jpg, storage rules so only that garage's staff can upload, view or delete; photos shrunk on the phone to about 300 KB (location data dropped); viewed through 10-minute signed links; max 20 per job; 18 database tests (16 run on dev, bucket settings checked directly), 15 unit tests. Photos are staff-only for now (not on the customer link page).
 
 ## 10. Done when
 - [ ] Job with 3 lines in under 60 seconds on a cheap Android phone.

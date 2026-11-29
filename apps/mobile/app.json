@@ -27,7 +27,15 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
-      "expo-localization"
+      "expo-localization",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "MeroGarage uses your photos to attach vehicle pictures to job cards.",
+          "cameraPermission": "MeroGarage uses the camera to take vehicle photos for job cards.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

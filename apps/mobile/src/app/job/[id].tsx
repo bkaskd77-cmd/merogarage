@@ -41,6 +41,7 @@ import {
   type Staff,
   type Suggestion,
 } from "../../lib/jobs";
+import { JobPhotos } from "../../screens/JobPhotos";
 import { useGarage } from "../../state/session";
 import { Button, Choices, Field, Heading, Item, Note, Row, Screen } from "../../ui/kit";
 
@@ -218,6 +219,8 @@ export default function JobCard() {
       ) : null}
 
       {open ? <Button variant="link" title={t("job.editDetails")} onPress={() => setMode({ kind: "details" })} /> : null}
+
+      <JobPhotos job={job} />
 
       <Heading>{t("job.history")}</Heading>
       {events.map((e) => (
