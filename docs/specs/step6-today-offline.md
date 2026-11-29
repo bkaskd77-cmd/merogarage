@@ -1,0 +1,57 @@
+# Step 6 spec: Today screen, offline jobs, speed pass
+
+Owner: Claude (PM/architect) · Reviewer/approver: you · Status: **Approved, building Part A** · 29 Nov 2026
+Pains solved: the owner doesn't know today's income or what is waiting; internet in workshops is patchy, so the app must keep working without it (see `mvp.md`, `BUILD-PLAN.md`).
+
+## 1. Goal
+- One glance in the morning and evening: **money in today, jobs waiting, udharo, reminders**.
+- **No lost work when the internet drops:** job cards keep working offline and sync later, without duplicates.
+- The app opens fast on a cheap Android phone and shows the last data at once.
+
+## 2. Today screen
+**New first tab "आज"** (tabs: Today, Jobs, Vehicles, Udharo, Settings); the app opens on it. Numbers for today (Nepal calendar day, BS date on top):
+1. **Money received today:** total, split cash / QR / bank, plus this BS month so far. Only recorded payments (we never hold money).
+2. **Jobs:** new today, delivered today, and open jobs by status (Received / Working / Waiting parts / Ready). "Ready" shows how many are waiting for pickup; tap to open the list.
+3. **Udharo:** total due and number of customers (tap → Udharo tab).
+4. **Reminders:** due today (tap → Reminders), sent in the last 30 days, and how many came back.
+- One server call (`today_summary`), no personal data in it, under 1 second with 20,000 jobs and 50,000 payments.
+- Money numbers are shown to **owner, manager and cashier** only (mechanics see jobs and reminders, not income); the server enforces it, not just the app.
+
+## 3. Offline mode
+**Works offline (owner's choice: jobs + new vehicles):** see recent jobs, vehicles and customers; create job cards; add work and parts lines; change status; add a new vehicle and customer.
+**Needs internet (button says so):** payments, photos upload (photos wait in a queue), share links/receipts, sending reminders, settings.
+
+How it works:
+- The phone keeps a local copy (on-device database, expo-sqlite as planned in BUILD-PLAN) of open jobs, jobs from the last 30 days and recently used vehicles/customers (capped, e.g. 2,000 vehicles).
+- Every offline change gets its own random id and waits in a queue. When the internet is back, the queue is sent in order. Sending twice never creates two jobs (the server ignores a repeat of the same id).
+- Job numbers come from the server: an offline job shows "नयाँ · सिंक बाँकी" until it syncs, then gets its number.
+- The server's rules still win (status order, closed jobs, permissions). If a change is refused at sync, the app shows it in a "couldn't sync" list with the reason; nothing is dropped silently.
+- A banner shows "अफलाइन · ३ परिवर्तन बाँकी" while changes wait.
+- Same plate added offline on two phones: the server's existing rule opens the one vehicle (no duplicates).
+- Privacy: the local copy holds only this garage's data, is wiped at sign-out, and never holds secrets (the login session stays in secure storage).
+
+## 4. Speed pass (cheap phones)
+- Open with the cached lists first, then refresh in the background.
+- Long lists render only what is on screen; images stay small (already ~300 KB).
+- Targets on a 2–3 GB RAM Android phone: cold start to the Jobs list under 3 s, list scroll without stutter, bundle size not growing much.
+
+## 5. Data and server changes (expand only, old app versions keep working)
+- `public.today_summary(p_org)` (security invoker, RLS applies): counts and totals for the Nepal day/month; money fields null for roles that may not see them.
+- Jobs and job lines accept an app-made id (UUID) so a resent change is ignored instead of duplicated; small sync functions return the server's version of the row.
+- No new tables for Today; indexes added where the summary needs them.
+
+## 6. Build parts (4 parts, each reviewed, then merged)
+- **A:** Today screen + `today_summary`.
+- **B:** Local copy and instant start (read offline).
+- **C:** Offline changes: queue, sync, "couldn't sync" list, new vehicles offline.
+- **D:** Speed pass on a cheap phone, with measurements.
+
+## 7. Not in Step 6
+Payments offline · photos taken offline uploading in the background while the app is closed · web dashboard · reports beyond today/month · multi-phone live updates.
+
+## 8. Done when
+- [ ] Tests: Nepal day/month boundaries in the summary, role hiding of money, idempotent sync (same change sent twice = one job), conflict refusals reported, cache wiped at sign-out.
+- [ ] Security tests: garage B gets nothing from A's summary or sync functions.
+- [ ] Airplane-mode test on a phone: add a vehicle and a job offline, add lines, change status, reconnect → all synced, no loss, no duplicates (including a retry after a lost response).
+- [ ] Today summary under 1 s with 20,000 jobs / 50,000 payments; Jobs list from cache under 3 s cold start on a cheap phone.
+- [ ] All strings in Nepali and English; typecheck, lint, tests, CI green; no new advisor warnings.
