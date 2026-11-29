@@ -99,18 +99,18 @@ export function renderJobPage(data: PublicJob, lang: Lang, notice: Notice, now: 
 
   let action = "";
   if (!open) {
-    if (j.status === "delivered" && j.delivered_at) action = `<p class="ok">${e(fill(s.delivered, { when: relTime(j.delivered_at, lang, now) }))}</p>`;
+    if (j.status === "delivered" && j.delivered_at) action = `<p class="box ok">${e(fill(s.delivered, { when: relTime(j.delivered_at, lang, now) }))}</p>`;
   } else if (j.total_paisa <= 0) {
-    action = `<p>${e(s.preparing)}</p>`;
+    action = `<p class="box muted">${e(s.preparing)}</p>`;
   } else {
-    if (approvedNow && j.approved_at) action += `<p class="ok">${e(fill(s.approved, { when: relTime(j.approved_at, lang, now) }))}</p>`;
-    if (changed) action += `<p class="warn">${e(s.changed)}</p>`;
+    if (approvedNow && j.approved_at) action += `<p class="box ok">${e(fill(s.approved, { when: relTime(j.approved_at, lang, now) }))}</p>`;
+    if (changed) action += `<p class="box warn">${e(s.changed)}</p>`;
     action += `<form method="post"><input type="hidden" name="version" value="${e(j.estimate_version)}"><input type="hidden" name="lang" value="${lang}">${
       approvedNow ? "" : `<button name="answer" value="approve" class="primary">${e(s.approve)}</button>`
     }<button name="answer" value="call">${e(s.pleaseCall)}</button></form>`;
   }
   if (open && j.call_requested_at && (!j.approved_at || j.call_requested_at > j.approved_at)) {
-    action += `<p>${e(fill(s.callRequested, { when: relTime(j.call_requested_at, lang, now) }))}</p>`;
+    action += `<p class="box muted">${e(fill(s.callRequested, { when: relTime(j.call_requested_at, lang, now) }))}</p>`;
   }
 
   const isReceipt = j.status === "delivered" && j.receipt_no != null;
@@ -119,30 +119,41 @@ export function renderJobPage(data: PublicJob, lang: Lang, notice: Notice, now: 
   const balance = j.balance_paisa ?? j.total_paisa - paid;
   const moneyRows =
     payments.length || isReceipt
-      ? `<tr><td>${e(s.paid)}</td><td class="r">${money(paid)}</td></tr><tr class="total"><td>${e(s.balance)}</td><td class="r">${money(Math.max(balance, 0))}</td></tr>`
+      ? `<tr class="sum"><td>${e(s.paid)}</td><td class="r">${money(paid)}</td></tr><tr class="total due"><td>${e(s.balance)}</td><td class="r">${money(Math.max(balance, 0))}</td></tr>`
       : "";
   const paymentList = payments.length
-    ? `<h2>${e(s.payments)}</h2><ul>${payments
-        .map((p) => `<li>${e(bsDate(p.received_at, lang))} · ${e(s.methods[p.method])} · ${money(p.amount_paisa)}</li>`)
-        .join("")}</ul>${isReceipt && balance <= 0 ? `<p class="ok">${e(s.fullyPaid)}</p>` : ""}`
+    ? `<h3>${e(s.payments)}</h3><ul class="pay">${payments
+        .map((p) => `<li><span>${e(bsDate(p.received_at, lang))} · ${e(s.methods[p.method])}</span><strong>${money(p.amount_paisa)}</strong></li>`)
+        .join("")}</ul>${isReceipt && balance <= 0 ? `<p class="box ok">${e(s.fullyPaid)}</p>` : ""}`
     : "";
   const receiptHead =
     isReceipt && j.delivered_at
       ? `<p class="receipt"><strong>${e(fill(s.receiptNo, { n: digits(`R-${j.receipt_no}`) }))}</strong> · ${e(bsDate(j.delivered_at, lang))}</p>`
       : "";
 
+  const stage = STAGE[j.status];
+  const steps =
+    stage < 0
+      ? ""
+      : `<ol class="steps">${STEPS.map((st, i) => {
+          const cls = i < stage || (i === stage && j.status === "delivered") ? "done" : i === stage ? "cur" : "";
+          return `<li${cls ? ` class="${cls}"` : ""}><span></span>${e(s.steps[st])}</li>`;
+        }).join("")}</ol>`;
+  const address = data.garage?.address ? [...new Set(data.garage.address.split(", "))].join(", ") : "";
+
   const body = `
 <header>
-  <div><h1>${e(data.garage?.name ?? "")}</h1>${data.garage?.address ? `<small>${e([...new Set(data.garage.address.split(", "))].join(", "))}</small>` : ""}</div>
-  ${data.garage?.phone ? `<a class="btn" href="tel:${e(data.garage.phone)}">${e(s.call)}</a>` : ""}
+  <div><h1>${e(data.garage?.name ?? "")}</h1>${address ? `<small>${e(address)}</small>` : ""}</div>
+  ${data.garage?.phone ? `<a class="btn" href="tel:${e(data.garage.phone)}" aria-label="${e(s.call)}">${PHONE_ICON}${e(s.callShort)}</a>` : ""}
 </header>
-${noticeText ? `<p class="notice">${e(noticeText)}</p>` : ""}
-${data.customer_first_name ? `<p>${e(fill(s.hello, { name: data.customer_first_name }))}</p>` : ""}
+<main>
+${noticeText ? `<p class="box ok">${e(noticeText)}</p>` : ""}
+${data.customer_first_name ? `<p class="hello">${e(fill(s.hello, { name: data.customer_first_name }))}</p>` : ""}
 <section>
   <p class="plate">${e(plate)}</p>
-  <p><small>${e(fill(s.job, { n: digits(j.number) }))}</small></p>
-  <p><strong>${e(s.status)}:</strong> <span class="badge">${e(s.statuses[j.status])}</span></p>
-  ${j.promised_at && open ? `<p>${e(fill(s.readyBy, { when: relTime(j.promised_at, lang, now) }))}</p>` : ""}
+  <p class="meta">${e(fill(s.job, { n: digits(j.number) }))} <span class="pill ${STATUS_TONE[j.status]}">${e(s.statuses[j.status])}</span></p>
+  ${steps}
+  ${j.promised_at && open ? `<p class="meta">${e(fill(s.readyBy, { when: relTime(j.promised_at, lang, now) }))}</p>` : ""}
   <p><strong>${e(s.complaint)}:</strong> ${e(j.complaint)}</p>
 </section>
 <section>
@@ -157,19 +168,33 @@ ${data.customer_first_name ? `<p>${e(fill(s.hello, { name: data.customer_first_n
   ${paymentList}
   ${action}
 </section>
-${timeline ? `<section><h2>${e(s.timeline)}</h2><ul>${timeline}</ul></section>` : ""}
-<footer><a href="?lang=${otherLang}">${e(s.switchLang)}</a> · ${e(s.footer)}</footer>`;
+${timeline ? `<section><h2>${e(s.timeline)}</h2><ul class="tl">${timeline}</ul></section>` : ""}
+<footer><a href="?lang=${otherLang}">${e(s.switchLang)}</a> · ${e(s.footer)}</footer>
+</main>`;
 
   return page(lang, isReceipt ? `${s.receipt} · ${data.garage?.name ?? ""}` : s.title, body);
 }
 
 export function renderNotFound(lang: Lang): string {
   const s = strings(lang);
-  return page(lang, s.notFoundTitle, `<h1>${escapeHtml(s.notFoundTitle)}</h1><p>${escapeHtml(s.notFound)}</p>`);
+  return page(lang, s.notFoundTitle, `<main><section><h1>${escapeHtml(s.notFoundTitle)}</h1><p>${escapeHtml(s.notFound)}</p></section></main>`);
 }
+
+const STEPS = ["received", "working", "ready", "delivered"] as const;
+const STAGE: Record<PublicJob["job"]["status"], number> = { received: 0, working: 1, waiting_parts: 1, ready: 2, delivered: 3, cancelled: -1 };
+const STATUS_TONE: Record<PublicJob["job"]["status"], string> = {
+  received: "muted",
+  working: "brand",
+  waiting_parts: "warn",
+  ready: "info",
+  delivered: "ok",
+  cancelled: "danger",
+};
+const PHONE_ICON = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>`;
 
 function page(lang: Lang, title: string, body: string): string {
-  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${escapeHtml(title)}</title><style>${CSS}</style></head><body><main>${body}</main></body></html>`;
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0B6E4F"><title>${escapeHtml(title)}</title><style>${CSS}</style></head><body>${body}</body></html>`;
 }
 
-const CSS = `body{margin:0;font-family:system-ui,"Noto Sans Devanagari",sans-serif;color:#1a1a1a;background:#f5f7f6;line-height:1.5}main{max-width:560px;margin:0 auto;padding:16px}header{display:flex;justify-content:space-between;align-items:center;gap:12px}h1{font-size:22px;margin:8px 0}h2{font-size:18px;margin:4px 0 8px}section{background:#fff;border:1px solid #c9d3cf;border-radius:12px;padding:14px;margin:12px 0}.plate{font-size:24px;font-weight:700;margin:0}.badge{background:#0b6e4f;color:#fff;border-radius:16px;padding:2px 10px}table{width:100%;border-collapse:collapse}td{padding:8px 0;border-bottom:1px solid #e6ece9;vertical-align:top}small{color:#5f6b66}.r{text-align:right;white-space:nowrap}.sum td{border-bottom:none}.total td{font-size:19px;font-weight:700;border-bottom:none}form{display:flex;flex-direction:column;gap:10px;margin-top:12px}button,.btn{font-size:18px;padding:14px;border-radius:12px;border:1.5px solid #0b6e4f;background:#fff;color:#0b6e4f;font-weight:700;text-align:center;text-decoration:none}.btn{font-size:15px;padding:10px 12px;white-space:nowrap}button.primary{background:#0b6e4f;color:#fff}.notice{background:#e7f4ee;border-radius:12px;padding:12px;font-weight:600}.ok{color:#0b6e4f;font-weight:600}.receipt{margin:0 0 8px}.warn{color:#b42318;font-weight:600}ul{padding-left:18px;margin:0}footer{text-align:center;color:#5f6b66;font-size:14px;padding:12px}footer a{color:#0b6e4f}`;
+/** Design direction A "Workshop Green" (same colours as the app). No web font: the phone's own Devanagari font, so nothing extra loads. */
+const CSS = `*{box-sizing:border-box}body{margin:0;font-family:Mukta,"Noto Sans Devanagari",system-ui,sans-serif;color:#17201C;background:#F4F7F5;line-height:1.5}header{background:#fff;border-bottom:1px solid #E1E8E4;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;max-width:100%}header>div{min-width:0}h1{font-size:21px;margin:0;line-height:1.25}header small{color:#55625C;font-size:14px}main{max-width:560px;margin:0 auto;padding:12px 16px 20px}h2{font-size:18px;margin:0 0 8px}h3{font-size:16px;margin:14px 0 4px}section{background:#fff;border:1px solid #E1E8E4;border-radius:14px;padding:14px;margin:12px 0}p{margin:6px 0}.hello{margin:12px 2px 0}.plate{font-size:26px;font-weight:700;margin:0;line-height:1.2}.meta{color:#55625C;font-size:15px}.pill{display:inline-block;border-radius:999px;padding:1px 10px;font-size:13px;font-weight:600;margin-left:4px}.ok{background:#E3F2EA;color:#0B6E4F}.warn{background:#FFF3D6;color:#6B4600}.info{background:#E6F0FA;color:#1F5F99}.brand{background:#0B6E4F;color:#fff}.muted{background:#EEF2F0;color:#3D4A44}.danger{background:#FDECEA;color:#B42318}.steps{display:flex;list-style:none;padding:0;margin:14px 0 8px}.steps li{flex:1;text-align:center;font-size:13px;color:#55625C}.steps span{display:block;width:26px;height:26px;margin:0 auto 4px;border-radius:50%;border:2px solid #C5D0CA;background:#fff}.steps .done{color:#0B6E4F;font-weight:600}.steps .done span{background:#0B6E4F;border-color:#0B6E4F}.steps .done span::after{content:"\\2713";display:block;color:#fff;font-size:14px;line-height:22px}.steps .cur{color:#17201C;font-weight:700}.steps .cur span{border:4px solid #0B6E4F}table{width:100%;border-collapse:collapse}td{padding:8px 0;border-top:1px solid #EEF2F0;vertical-align:top}td small{color:#55625C;font-size:13px}.r{text-align:right;white-space:nowrap;font-weight:600}.sum td{color:#55625C}.total td{font-size:19px;font-weight:700;border-top:2px solid #17201C}.due td{color:#8A3B00;border-top:none;font-size:17px}.receipt{margin:0 0 8px}ul{margin:0;padding:0;list-style:none}.pay li,.tl li{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid #EEF2F0}.tl li{color:#3D4A44}.box{border-radius:12px;padding:10px 12px;font-weight:600;margin:10px 0}form{display:flex;flex-direction:column;gap:10px;margin-top:12px}button,.btn{font:inherit;font-size:17px;font-weight:700;padding:13px;border-radius:12px;border:1.5px solid #0B6E4F;background:#fff;color:#0B6E4F;text-align:center;text-decoration:none;min-height:48px}.btn{font-size:15px;padding:8px 14px;min-height:44px;border-radius:999px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}button.primary{background:#0B6E4F;color:#fff}footer{text-align:center;color:#55625C;font-size:14px;padding:16px 0 8px}footer a{color:#0B6E4F;font-weight:600}`;

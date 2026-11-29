@@ -152,3 +152,19 @@ describe("receipt", () => {
     expect(renderJobPage(job(), "ne", null, now)).toContain("<h2>इस्टिमेट</h2>");
   });
 });
+
+describe("progress steps", () => {
+  it("ticks the done steps and rings the current one", () => {
+    const html = renderJobPage(job({ status: "working" }), "en", null, now);
+    expect(html).toContain('<ol class="steps"><li class="done"><span></span>Received</li><li class="cur"><span></span>Working</li><li><span></span>Ready</li>');
+  });
+  it("waiting for parts sits on the working step and says so", () => {
+    const html = renderJobPage(job({ status: "waiting_parts" }), "ne", null, now);
+    expect(html).toContain('<li class="cur"><span></span>काम हुँदै</li>');
+    expect(html).toContain("पार्ट्स कुर्दै");
+  });
+  it("a delivered job has every step ticked; a cancelled job has no steps", () => {
+    expect(renderJobPage(job({ status: "delivered", delivered_at: "2026-11-28T12:00:00Z" }), "en", null, now)).toContain('<li class="done"><span></span>Delivered</li>');
+    expect(renderJobPage(job({ status: "cancelled" }), "en", null, now)).not.toContain('class="steps"');
+  });
+});

@@ -5,6 +5,7 @@ export const ne = {
   intro: "{garage} बाट तपाईंको गाडीको जानकारी:",
   job: "काम नं. {n}",
   call: "ग्यारेजलाई फोन गर्नुहोस्",
+  callShort: "फोन",
   status: "अवस्था",
   statuses: { received: "आएको", working: "काम हुँदै", waiting_parts: "पार्ट्स कुर्दै", ready: "तयार छ, लिन आउनुहोस्", delivered: "दिइसकियो", cancelled: "रद्द" },
   timeline: "के भयो",
@@ -43,6 +44,7 @@ export const ne = {
   fullyPaid: "पूरा भुक्तानी भयो ✓",
   payments: "भुक्तानी",
   methods: { cash: "नगद", qr: "QR", bank: "बैंक" },
+  steps: { received: "आएको", working: "काम हुँदै", ready: "तयार", delivered: "दिइसकियो" },
 } as const;
 
 type Shape<T> = { [K in keyof T]: T[K] extends string ? string : Shape<T[K]> };
@@ -53,6 +55,7 @@ export const en: Shape<typeof ne> = {
   intro: "Your vehicle at {garage}:",
   job: "Job no. {n}",
   call: "Call the garage",
+  callShort: "Call",
   status: "Status",
   statuses: { received: "Received", working: "Being worked on", waiting_parts: "Waiting for parts", ready: "Ready, please collect", delivered: "Delivered", cancelled: "Cancelled" },
   timeline: "What happened",
@@ -91,6 +94,7 @@ export const en: Shape<typeof ne> = {
   fullyPaid: "Fully paid ✓",
   payments: "Payments",
   methods: { cash: "Cash", qr: "QR", bank: "Bank" },
+  steps: { received: "Received", working: "Working", ready: "Ready", delivered: "Delivered" },
 };
 
 export type Lang = "ne" | "en";
