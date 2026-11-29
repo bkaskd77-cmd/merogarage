@@ -1,6 +1,6 @@
 # Step 5 spec: Reminders (free now, paid later)
 
-Owner: Claude (PM/architect) · Reviewer/approver: you · Status: **Part A merged; Part B built, in review** · 29 Nov 2026
+Owner: Claude (PM/architect) · Reviewer/approver: you · Status: **Done** (Parts A and B merged; phone check by the owner pending) · 29 Nov 2026
 Pains solved: customers forget service, bluebook and insurance dates, so the garage loses repeat work (see `mvp.md`).
 Owner decision (29 Nov): **free for now** (the garage taps Send on its own phone), **paid automatic SMS later**, built so it can be switched on per garage.
 
