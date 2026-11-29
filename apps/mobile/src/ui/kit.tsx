@@ -280,6 +280,21 @@ export function Item({ title, subtitle, right, pill, onPress }: { title: string;
   );
 }
 
+/** App mark, name and one line about it (sign-in screens). */
+export function BrandHeader({ name, tagline }: { name: string; tagline: string }) {
+  return (
+    <View style={s.brand}>
+      <View style={s.brandMark}>
+        <Icon name="jobs" color={colors.white} size={34} strokeWidth={2.2} />
+      </View>
+      <Text style={s.brandName} accessibilityRole="header">
+        {name}
+      </Text>
+      <Text style={s.brandTagline}>{tagline}</Text>
+    </View>
+  );
+}
+
 /** Normal readable text (16 px), e.g. the customer's complaint. */
 export function Body({ children }: { children: ReactNode }) {
   return <Text style={s.body}>{children}</Text>;
@@ -370,6 +385,10 @@ const s = StyleSheet.create({
   heading: { fontFamily: fonts.bold, fontSize: 17, color: theme.text, marginTop: 8 },
   note: { fontFamily: fonts.regular, fontSize: 15, color: theme.muted, lineHeight: 22 },
   body: { fontFamily: fonts.regular, fontSize: 16, color: theme.text, lineHeight: 23 },
+  brand: { alignItems: "center", gap: 6, paddingTop: 40, paddingBottom: 12 },
+  brandMark: { width: 72, height: 72, borderRadius: 22, backgroundColor: theme.primary, alignItems: "center", justifyContent: "center", marginBottom: 6 },
+  brandName: { fontFamily: fonts.bold, fontSize: 30, color: theme.text },
+  brandTagline: { fontFamily: fonts.regular, fontSize: 16, color: theme.muted, textAlign: "center", lineHeight: 22, paddingHorizontal: 12 },
   noteBox: { borderRadius: radius.button, paddingHorizontal: 12, paddingVertical: 10 },
   noteBoxText: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 21 },
 });

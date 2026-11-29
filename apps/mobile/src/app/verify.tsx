@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { errorKey } from "../lib/errors";
 import { supabase } from "../lib/supabase";
 import { useSession } from "../state/session";
-import { Button, Field, Note, Screen } from "../ui/kit";
+import { Button, Card, Field, Note, Screen } from "../ui/kit";
 
 export default function Verify() {
   const { t } = useTranslation();
@@ -36,18 +36,21 @@ export default function Verify() {
 
   return (
     <Screen title={t("verify.title")}>
-      <Note>{t("verify.sentTo", { phone })}</Note>
-      <Field
-        label={t("verify.codeLabel")}
-        keyboardType="number-pad"
-        autoComplete="sms-otp"
-        textContentType="oneTimeCode"
-        maxLength={6}
-        value={code}
-        onChangeText={setCode}
-        error={error}
-      />
-      <Button title={t("verify.submit")} onPress={confirm} busy={busy} />
+      <Card>
+        <Note>{t("verify.sentTo", { phone })}</Note>
+        <Field
+          label={t("verify.codeLabel")}
+          keyboardType="number-pad"
+          autoComplete="sms-otp"
+          textContentType="oneTimeCode"
+          maxLength={6}
+          value={code}
+          onChangeText={setCode}
+          error={error}
+          autoFocus
+        />
+        <Button title={t("verify.submit")} onPress={confirm} busy={busy} />
+      </Card>
       <Button variant="link" title={t("verify.changeNumber")} onPress={() => router.back()} />
     </Screen>
   );

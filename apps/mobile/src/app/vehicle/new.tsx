@@ -17,7 +17,7 @@ import { errorKey } from "../../lib/errors";
 import { plateText, uiLang } from "../../lib/format";
 import { addVehicle, findCustomerByPhone } from "../../lib/vehicles";
 import { useGarage } from "../../state/session";
-import { Button, Check, Choices, Field, Note, Screen } from "../../ui/kit";
+import { Button, Card, CardHeader, Check, Choices, Field, Note, Pill, Screen } from "../../ui/kit";
 
 const OTHER = "__other";
 type Errors = Partial<Record<"plate" | "name" | "phone" | "vehicle" | "form", string>>;
@@ -108,43 +108,48 @@ export default function NewVehicle() {
 
   return (
     <Screen title={t("vehicle.newTitle")}>
-      <Field
-        label={t("vehicle.plate")}
-        placeholder={t("vehicle.platePlaceholder")}
-        value={plate}
-        onChangeText={onPlate}
-        autoCapitalize="characters"
-        autoCorrect={false}
-        maxLength={40}
-        error={errors.plate}
-      />
-      {key ? <Note>{plateText(key, lang)}</Note> : null}
-      {key && !isRecognizedPlate(key) ? <Note tone="danger">{t("vehicle.checkPlate")}</Note> : null}
-      <Choices
-        label={t("vehicle.kind")}
-        options={VEHICLE_KINDS.map((k) => ({ value: k, label: t(`vehicle.kinds.${k}`) }))}
-        value={kind}
-        onChange={(k) => {
-          setKind(k);
-          setKindTouched(true);
-        }}
-      />
-      <Choices label={t("vehicle.fuel")} options={FUELS.map((f) => ({ value: f, label: t(`vehicle.fuels.${f}`) }))} value={fuel} onChange={setFuel} />
-      <Choices
-        label={t("vehicle.make")}
-        options={[...COMMON_MAKES.map((m) => ({ value: m as string, label: m as string })), { value: OTHER, label: t("vehicle.otherMake") }]}
-        value={make}
-        onChange={setMake}
-      />
-      {make === OTHER ? <Field label={t("vehicle.makeOther")} value={makeOther} onChangeText={setMakeOther} maxLength={40} /> : null}
-      <Field label={t("vehicle.model")} value={model} onChangeText={setModel} maxLength={60} error={errors.vehicle} />
-      <Field label={t("customer.phone")} value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={16} error={errors.phone} />
-      {existing ? <Note>{t("customer.existing", { name: existing.name })}</Note> : null}
-      <Field label={t("customer.name")} value={name} onChangeText={setName} maxLength={80} error={errors.name} />
-      <Check label={t("customer.consent")} value={consent} onChange={setConsent} />
+      <Card>
+        <CardHeader title={t("vehicle.title")} />
+        <Field
+          label={t("vehicle.plate")}
+          placeholder={t("vehicle.platePlaceholder")}
+          value={plate}
+          onChangeText={onPlate}
+          autoCapitalize="characters"
+          autoCorrect={false}
+          maxLength={40}
+          error={errors.plate}
+        />
+        {key ? <Pill label={plateText(key, lang)} tone={isRecognizedPlate(key) ? "ok" : "warn"} /> : null}
+        {key && !isRecognizedPlate(key) ? <Note tone="warn">{t("vehicle.checkPlate")}</Note> : null}
+        <Choices
+          label={t("vehicle.kind")}
+          options={VEHICLE_KINDS.map((k) => ({ value: k, label: t(`vehicle.kinds.${k}`) }))}
+          value={kind}
+          onChange={(k) => {
+            setKind(k);
+            setKindTouched(true);
+          }}
+        />
+        <Choices label={t("vehicle.fuel")} options={FUELS.map((f) => ({ value: f, label: t(`vehicle.fuels.${f}`) }))} value={fuel} onChange={setFuel} />
+        <Choices
+          label={t("vehicle.make")}
+          options={[...COMMON_MAKES.map((m) => ({ value: m as string, label: m as string })), { value: OTHER, label: t("vehicle.otherMake") }]}
+          value={make}
+          onChange={setMake}
+        />
+        {make === OTHER ? <Field label={t("vehicle.makeOther")} value={makeOther} onChangeText={setMakeOther} maxLength={40} /> : null}
+        <Field label={t("vehicle.model")} value={model} onChangeText={setModel} maxLength={60} error={errors.vehicle} />
+      </Card>
+      <Card>
+        <CardHeader title={t("customer.title")} />
+        <Field label={t("customer.phone")} value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={16} error={errors.phone} />
+        {existing ? <Note tone="ok">{t("customer.existing", { name: existing.name })}</Note> : null}
+        <Field label={t("customer.name")} value={name} onChangeText={setName} maxLength={80} error={errors.name} />
+        <Check label={t("customer.consent")} value={consent} onChange={setConsent} />
+      </Card>
       {errors.form ? <Note tone="danger">{errors.form}</Note> : null}
       <Button title={t("common.save")} onPress={save} busy={busy} />
-      <Button variant="link" title={t("common.cancel")} onPress={() => router.back()} />
     </Screen>
   );
 }

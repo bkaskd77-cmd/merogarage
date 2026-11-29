@@ -1,6 +1,6 @@
 /** All user-facing text. Nepali first; every key must exist in both languages. */
 export const ne = {
-  app: { name: "मेरो ग्यारेज" },
+  app: { name: "मेरो ग्यारेज", tagline: "गाडी वर्कशपका लागि जब कार्ड, उधारो र रसिद, एउटै फोनमा।" },
   common: { continue: "अगाडि बढ्नुहोस्", loading: "लोड हुँदैछ…", signOut: "लगआउट", language: "भाषा", retry: "फेरि प्रयास गर्नुहोस्", back: "पछाडि", save: "सेभ गर्नुहोस्", edit: "सम्पादन", cancel: "रद्द", yes: "हो", loadMore: "थप हेर्नुहोस्", notes: "नोट" },
   login: {
     title: "मोबाइल नम्बरबाट लगइन",
@@ -18,6 +18,7 @@ export const ne = {
   },
   garage: {
     createTitle: "तपाईंको ग्यारेज",
+    createIntro: "सुरु गर्न ग्यारेजको नाम र फोन हाल्नुहोस्।",
     name: "ग्यारेजको नाम",
     phone: "ग्यारेजको फोन",
     municipality: "नगरपालिका / गाउँपालिका",
@@ -47,6 +48,7 @@ export const ne = {
     model: "मोडेल",
     owner: "धनी",
     changeOwner: "धनी बदल्नुहोस्",
+    changeOwnerShort: "बदल्नुहोस्",
     archive: "गाडी आर्काइभ गर्नुहोस्",
     archiveConfirm: "यो गाडी सूचीबाट लुकाउने? यसको इतिहास सुरक्षित रहन्छ।",
     alreadySaved: "यो गाडी पहिले नै सेभ छ।",
@@ -60,6 +62,7 @@ export const ne = {
     existing: "पुरानो ग्राहक: {{name}}। गाडी उहाँकै नाममा थपिन्छ।",
     consent: "ग्राहक SMS बाट सर्भिस रिमाइन्डर लिन सहमत हुनुहुन्छ",
     consentNote: "ग्राहकले जुनसुकै बेला सहमति फिर्ता लिन सक्नुहुन्छ।",
+    reminders: "SMS रिमाइन्डर",
     vehicles: "गाडीहरू",
     call: "फोन गर्नुहोस्",
     archive: "ग्राहक आर्काइभ गर्नुहोस्",
@@ -79,6 +82,9 @@ export const ne = {
     changeStatus: "अर्को स्थिति छान्नुहोस्",
     details: "विवरण",
     addShort: "+ थप्नुहोस्",
+    changeVehicle: "गाडी बदल्नुहोस्",
+    complaintPick: "छिटो छान्नुहोस्",
+    open: "काम खोल्नुहोस्",
     noOpenJobs: "अहिले कुनै खुला काम छैन।",
     newTitle: "नयाँ काम",
     pickVehicle: "गाडी छान्नुहोस्",
@@ -219,7 +225,7 @@ export const ne = {
 type Shape<T> = { [K in keyof T]: T[K] extends string ? string : Shape<T[K]> };
 
 export const en: Shape<typeof ne> = {
-  app: { name: "MeroGarage" },
+  app: { name: "MeroGarage", tagline: "Job cards, udharo and receipts for vehicle workshops, on one phone." },
   common: { continue: "Continue", loading: "Loading…", signOut: "Sign out", language: "Language", retry: "Try again", back: "Back", save: "Save", edit: "Edit", cancel: "Cancel", yes: "Yes", loadMore: "Load more", notes: "Notes" },
   login: {
     title: "Sign in with your mobile number",
@@ -237,6 +243,7 @@ export const en: Shape<typeof ne> = {
   },
   garage: {
     createTitle: "Your garage",
+    createIntro: "Enter your garage name and phone to start.",
     name: "Garage name",
     phone: "Garage phone",
     municipality: "Municipality",
@@ -266,6 +273,7 @@ export const en: Shape<typeof ne> = {
     model: "Model",
     owner: "Owner",
     changeOwner: "Change owner",
+    changeOwnerShort: "Change",
     archive: "Archive vehicle",
     archiveConfirm: "Hide this vehicle from lists? Its history is kept.",
     alreadySaved: "This vehicle is already saved.",
@@ -279,6 +287,7 @@ export const en: Shape<typeof ne> = {
     existing: "Existing customer: {{name}}. The vehicle will be added to them.",
     consent: "Customer agrees to service reminders by SMS",
     consentNote: "The customer can withdraw this at any time.",
+    reminders: "SMS reminders",
     vehicles: "Vehicles",
     call: "Call",
     archive: "Archive customer",
@@ -298,6 +307,9 @@ export const en: Shape<typeof ne> = {
     changeStatus: "Pick another status",
     details: "Details",
     addShort: "+ Add",
+    changeVehicle: "Change vehicle",
+    complaintPick: "Quick picks",
+    open: "Open job",
     noOpenJobs: "No open jobs right now.",
     newTitle: "New job",
     pickVehicle: "Choose the vehicle",

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { errorKey } from "../lib/errors";
 import { supabase } from "../lib/supabase";
-import { Button, Field, Note, Screen } from "../ui/kit";
+import { BrandHeader, Button, Card, CardHeader, Field, Note, Screen } from "../ui/kit";
 
 export default function Login() {
   const { t } = useTranslation();
@@ -30,19 +30,23 @@ export default function Login() {
   }
 
   return (
-    <Screen title={t("login.title")}>
-      <Field
-        label={t("login.phoneLabel")}
-        placeholder={t("login.phonePlaceholder")}
-        keyboardType="phone-pad"
-        autoComplete="tel"
-        maxLength={16}
-        value={phone}
-        onChangeText={setPhone}
-        error={error}
-      />
-      <Button title={t("login.send")} onPress={send} busy={busy} />
-      <Note>{t("login.hint")}</Note>
+    <Screen back={false}>
+      <BrandHeader name={t("app.name")} tagline={t("app.tagline")} />
+      <Card>
+        <CardHeader title={t("login.title")} />
+        <Field
+          label={t("login.phoneLabel")}
+          placeholder={t("login.phonePlaceholder")}
+          keyboardType="phone-pad"
+          autoComplete="tel"
+          maxLength={16}
+          value={phone}
+          onChangeText={setPhone}
+          error={error}
+        />
+        <Button title={t("login.send")} onPress={send} busy={busy} />
+        <Note>{t("login.hint")}</Note>
+      </Card>
     </Screen>
   );
 }

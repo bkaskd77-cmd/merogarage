@@ -7,7 +7,7 @@ import { eveningIso, nationalPhone, plateText, uiLang, vehicleLine } from "../..
 import { createJob, listStaff, type Staff } from "../../lib/jobs";
 import { searchVehicles, type VehicleRow } from "../../lib/vehicles";
 import { useGarage } from "../../state/session";
-import { Button, Choices, Field, Item, MultiChoices, Note, Screen } from "../../ui/kit";
+import { Button, Card, CardHeader, Choices, Field, Item, MultiChoices, Note, Screen } from "../../ui/kit";
 
 type Chip = (typeof COMPLAINT_CHIPS)[number];
 type Promise_ = "none" | "today" | "tomorrow";
@@ -66,36 +66,46 @@ export default function NewJob() {
   }
 
   return (
-    <Screen title={t("job.newTitle")}>
-      <Item title={plateText(picked.plateKey, lang)} subtitle={picked.customerName} onPress={params.assetId ? undefined : () => setPicked(null)} />
-      <MultiChoices
-        label={t("job.complaint")}
-        options={COMPLAINT_CHIPS.map((c) => ({ value: c, label: t(`job.complaints.${c}`) }))}
-        values={chips}
-        onToggle={(c) => setChips((cur) => (cur.includes(c) ? cur.filter((x) => x !== c) : [...cur, c]))}
+    <Screen title={t("job.newTitle")} onBack={params.assetId ? undefined : () => setPicked(null)}>
+      <Item
+        title={plateText(picked.plateKey, lang)}
+        subtitle={picked.customerName}
+        pill={params.assetId ? undefined : { label: t("job.changeVehicle"), tone: "muted" }}
+        onPress={params.assetId ? undefined : () => setPicked(null)}
       />
-      <Field label={t("job.complaintMore")} value={more} onChangeText={setMore} maxLength={300} multiline />
-      <Field label={t("job.odometer")} value={odometer} onChangeText={setOdometer} keyboardType="number-pad" maxLength={7} />
-      <Choices
-        label={t("job.promised")}
-        options={(["none", "today", "tomorrow"] as const).map((p) => ({ value: p, label: t(`job.promisedOptions.${p}`) }))}
-        value={promised}
-        onChange={setPromised}
-      />
-      {staff.length > 1 ? (
-        <Choices
-          label={t("job.mechanic")}
-          options={[
-            { value: "none", label: t("job.nobody") },
-            ...staff.map((s) => ({ value: s.user_id, label: s.display_name || t(`roles.${s.role}`) })),
-          ]}
-          value={mechanic}
-          onChange={setMechanic}
+      <Card>
+        <CardHeader title={t("job.complaint")} />
+        <MultiChoices
+          label={t("job.complaintPick")}
+          options={COMPLAINT_CHIPS.map((c) => ({ value: c, label: t(`job.complaints.${c}`) }))}
+          values={chips}
+          onToggle={(c) => setChips((cur) => (cur.includes(c) ? cur.filter((x) => x !== c) : [...cur, c]))}
         />
-      ) : null}
+        <Field label={t("job.complaintMore")} value={more} onChangeText={setMore} maxLength={300} multiline />
+      </Card>
+      <Card>
+        <CardHeader title={t("job.details")} />
+        <Field label={t("job.odometer")} value={odometer} onChangeText={setOdometer} keyboardType="number-pad" maxLength={7} />
+        <Choices
+          label={t("job.promised")}
+          options={(["none", "today", "tomorrow"] as const).map((p) => ({ value: p, label: t(`job.promisedOptions.${p}`) }))}
+          value={promised}
+          onChange={setPromised}
+        />
+        {staff.length > 1 ? (
+          <Choices
+            label={t("job.mechanic")}
+            options={[
+              { value: "none", label: t("job.nobody") },
+              ...staff.map((s) => ({ value: s.user_id, label: s.display_name || t(`roles.${s.role}`) })),
+            ]}
+            value={mechanic}
+            onChange={setMechanic}
+          />
+        ) : null}
+      </Card>
       {error ? <Note tone="danger">{error}</Note> : null}
-      <Button title={t("common.save")} onPress={save} busy={busy} />
-      <Button variant="link" title={t("common.cancel")} onPress={() => router.back()} />
+      <Button title={t("job.open")} onPress={save} busy={busy} />
     </Screen>
   );
 }
@@ -129,8 +139,8 @@ function PickVehicle({ orgId, onPick }: { orgId: string; onPick: (p: Picked) => 
           onPress={() => onPick({ assetId: r.asset_id, customerId: r.customer_id, plateKey: r.identifier_key, customerName: r.customer_name })}
         />
       ))}
-      <Button variant="link" title={t("home.newVehicle")} onPress={() => router.push("/vehicle/new")} />
-      <Button variant="link" title={t("common.cancel")} onPress={() => router.back()} />
+      {q.trim() !== "" && rows.length === 0 ? <Note>{t("home.noResults")}</Note> : null}
+      <Button variant="outline" title={t("home.newVehicle")} onPress={() => router.push("/vehicle/new")} />
     </Screen>
   );
 }

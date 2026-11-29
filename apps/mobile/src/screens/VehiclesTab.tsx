@@ -6,7 +6,7 @@ import { errorKey } from "../lib/errors";
 import { nationalPhone, plateText, uiLang, vehicleLine } from "../lib/format";
 import { PAGE_SIZE, searchVehicles, type VehicleRow } from "../lib/vehicles";
 import type { Membership } from "../state/session";
-import { Button, Field, Heading, Item, Note } from "../ui/kit";
+import { Button, colors, Field, Heading, Item, Note } from "../ui/kit";
 
 /** Step 2: one search box for plate, phone or name; recent vehicles when empty. */
 export function VehiclesTab({ garage }: { garage: Membership }) {
@@ -66,7 +66,7 @@ export function VehiclesTab({ garage }: { garage: Membership }) {
         />
       ))}
       {!busy && rows.length === 0 && !error ? <Note>{t("home.noResults")}</Note> : null}
-      {busy ? <ActivityIndicator /> : null}
+      {busy ? <ActivityIndicator color={colors.primary} /> : null}
       {hasMore && !busy ? <Button variant="link" title={t("common.loadMore")} onPress={() => void load(query.current, rows.length)} /> : null}
     </>
   );

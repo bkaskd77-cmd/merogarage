@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { errorKey } from "../lib/errors";
 import { supabase } from "../lib/supabase";
 import { useSession } from "../state/session";
-import { Button, Field, Note, Screen } from "../ui/kit";
+import { BrandHeader, Button, Card, Field, Note, Screen } from "../ui/kit";
 
 type Errors = Partial<Record<"name" | "phone" | "ward" | "form", string>>;
 
@@ -58,11 +58,14 @@ export default function CreateGarage() {
   }
 
   return (
-    <Screen title={t("garage.createTitle")}>
-      <Field label={t("garage.name")} value={name} onChangeText={setName} maxLength={80} error={errors.name} />
-      <Field label={t("garage.phone")} value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={16} error={errors.phone} />
-      <Field label={t("garage.municipality")} value={municipality} onChangeText={setMunicipality} maxLength={60} />
-      <Field label={t("garage.ward")} value={ward} onChangeText={setWard} keyboardType="number-pad" maxLength={2} error={errors.ward} />
+    <Screen back={false}>
+      <BrandHeader name={t("garage.createTitle")} tagline={t("garage.createIntro")} />
+      <Card>
+        <Field label={t("garage.name")} value={name} onChangeText={setName} maxLength={80} error={errors.name} />
+        <Field label={t("garage.phone")} value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={16} error={errors.phone} />
+        <Field label={t("garage.municipality")} value={municipality} onChangeText={setMunicipality} maxLength={60} />
+        <Field label={t("garage.ward")} value={ward} onChangeText={setWard} keyboardType="number-pad" maxLength={2} error={errors.ward} />
+      </Card>
       {errors.form ? <Note tone="danger">{errors.form}</Note> : null}
       <Button title={t("garage.create")} onPress={create} busy={busy} />
     </Screen>

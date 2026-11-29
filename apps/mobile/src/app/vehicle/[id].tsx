@@ -19,7 +19,7 @@ import { nationalPhone, plateText, relTime, uiLang, vehicleLine } from "../../li
 import { listVehicleJobs, type VehicleJobRow } from "../../lib/jobs";
 import { archiveVehicle, changeOwner, getVehicle, updateVehicle, type Vehicle } from "../../lib/vehicles";
 import { useGarage } from "../../state/session";
-import { Button, Choices, Field, Heading, Item, Note, Screen } from "../../ui/kit";
+import { Button, Card, CardHeader, Choices, Field, IconButton, LineRow, Note, Screen } from "../../ui/kit";
 
 type Mode = "view" | "edit" | "owner";
 
@@ -55,7 +55,6 @@ export default function VehiclePage() {
     return (
       <Screen title={t("vehicle.title")}>
         <Note tone="danger">{error ?? t("errors.notFound")}</Note>
-        <Button variant="link" title={t("common.cancel")} onPress={() => router.back()} />
       </Screen>
     );
   }
@@ -83,23 +82,14 @@ export default function VehiclePage() {
     ]);
 
   return (
-    <Screen title={plateText(v.identifier_key, lang)}>
-      {notice === "exists" ? <Note>{t("vehicle.alreadySaved")}</Note> : null}
-      {!isRecognizedPlate(v.identifier_key) ? <Note tone="danger">{t("vehicle.checkPlate")}</Note> : null}
-      <Note>{[vehicleLine(v.attributes, t), v.attributes.fuel ? t(`vehicle.fuels.${v.attributes.fuel}`) : ""].filter(Boolean).join(" · ")}</Note>
-      {v.notes ? <Note>{v.notes}</Note> : null}
+    <Screen
+      title={plateText(v.identifier_key, lang)}
+      subtitle={[vehicleLine(v.attributes, t), v.attributes.fuel ? t(`vehicle.fuels.${v.attributes.fuel}`) : ""].filter(Boolean).join(" · ")}
+      right={v.customer ? <IconButton icon="phone" label={`${t("customer.call")} ${nationalPhone(v.customer.phone)}`} onPress={() => void Linking.openURL(`tel:${v.customer!.phone}`)} /> : undefined}
+    >
+      {notice === "exists" ? <Note tone="ok">{t("vehicle.alreadySaved")}</Note> : null}
+      {!isRecognizedPlate(v.identifier_key) ? <Note tone="warn">{t("vehicle.checkPlate")}</Note> : null}
       {error ? <Note tone="danger">{error}</Note> : null}
-      {v.customer ? (
-        <>
-          <Heading>{t("vehicle.owner")}</Heading>
-          <Item
-            title={v.customer.name}
-            subtitle={nationalPhone(v.customer.phone)}
-            onPress={() => router.push({ pathname: "/customer/[id]", params: { id: v.customer!.id } })}
-          />
-          <Button title={t("customer.call")} onPress={() => void Linking.openURL(`tel:${v.customer!.phone}`)} />
-        </>
-      ) : null}
       {v.customer ? (
         <Button
           title={t("job.newJob")}
@@ -111,18 +101,35 @@ export default function VehiclePage() {
           }
         />
       ) : null}
-      <Button variant="link" title={t("common.edit")} onPress={() => setMode("edit")} />
-      <Button variant="link" title={t("vehicle.changeOwner")} onPress={() => setMode("owner")} />
-      <Heading>{t("vehicle.history")}</Heading>
-      {jobs.length === 0 ? <Note>{t("vehicle.noJobs")}</Note> : null}
-      {jobs.map((j) => (
-        <Item
-          key={j.id}
-          title={`#${j.number} · ${t(`job.statuses.${j.status}`)}`}
-          subtitle={[relTime(j.created_at, t, lang), j.complaint, j.total_paisa > 0 ? formatNpr(j.total_paisa, lang) : ""].filter(Boolean).join(" · ")}
-          onPress={() => router.push({ pathname: "/job/[id]", params: { id: j.id } })}
-        />
-      ))}
+      {v.customer ? (
+        <Card>
+          <CardHeader title={t("vehicle.owner")} action={{ label: t("vehicle.changeOwnerShort"), onPress: () => setMode("owner") }} />
+          <LineRow
+            title={v.customer.name}
+            subtitle={nationalPhone(v.customer.phone)}
+            amount="›"
+            onPress={() => router.push({ pathname: "/customer/[id]", params: { id: v.customer!.id } })}
+          />
+        </Card>
+      ) : null}
+      <Card>
+        <CardHeader title={t("vehicle.title")} action={{ label: t("common.edit"), onPress: () => setMode("edit") }} />
+        <Note>{[vehicleLine(v.attributes, t), v.attributes.fuel ? t(`vehicle.fuels.${v.attributes.fuel}`) : ""].filter(Boolean).join(" · ") || "—"}</Note>
+        {v.notes ? <Note>{v.notes}</Note> : null}
+      </Card>
+      <Card>
+        <CardHeader title={t("vehicle.history")} />
+        {jobs.length === 0 ? <Note>{t("vehicle.noJobs")}</Note> : null}
+        {jobs.map((j) => (
+          <LineRow
+            key={j.id}
+            title={`#${j.number} · ${j.complaint}`}
+            subtitle={[t(`job.statuses.${j.status}`), relTime(j.created_at, t, lang)].join(" · ")}
+            amount={j.total_paisa > 0 ? formatNpr(j.total_paisa, lang) : "›"}
+            onPress={() => router.push({ pathname: "/job/[id]", params: { id: j.id } })}
+          />
+        ))}
+      </Card>
       {canArchive ? <Button variant="link" title={t("vehicle.archive")} onPress={archive} /> : null}
     </Screen>
   );
@@ -155,7 +162,7 @@ function EditVehicle({ v, onDone }: { v: Vehicle; onDone: () => void }) {
   }
 
   return (
-    <Screen title={t("common.edit")}>
+    <Screen title={t("common.edit")} onBack={onDone}>
       <Field label={t("vehicle.plate")} value={plate} onChangeText={setPlate} autoCapitalize="characters" autoCorrect={false} maxLength={40} />
       <Choices label={t("vehicle.kind")} options={VEHICLE_KINDS.map((k) => ({ value: k, label: t(`vehicle.kinds.${k}`) }))} value={kind} onChange={setKind} />
       <Choices label={t("vehicle.fuel")} options={FUELS.map((f) => ({ value: f, label: t(`vehicle.fuels.${f}`) }))} value={fuel} onChange={setFuel} />
@@ -164,7 +171,6 @@ function EditVehicle({ v, onDone }: { v: Vehicle; onDone: () => void }) {
       <Field label={t("common.notes")} value={notes} onChangeText={setNotes} maxLength={500} multiline />
       {error ? <Note tone="danger">{error}</Note> : null}
       <Button title={t("common.save")} onPress={save} busy={busy} />
-      <Button variant="link" title={t("common.cancel")} onPress={onDone} />
     </Screen>
   );
 }
@@ -191,12 +197,11 @@ function ChangeOwner({ v, onDone }: { v: Vehicle; onDone: () => void }) {
   }
 
   return (
-    <Screen title={t("vehicle.changeOwner")}>
+    <Screen title={t("vehicle.changeOwner")} onBack={onDone}>
       <Field label={t("customer.phone")} value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={16} />
       <Field label={t("customer.name")} value={name} onChangeText={setName} maxLength={80} />
       {error ? <Note tone="danger">{error}</Note> : null}
       <Button title={t("common.save")} onPress={save} busy={busy} />
-      <Button variant="link" title={t("common.cancel")} onPress={onDone} />
     </Screen>
   );
 }

@@ -15,7 +15,7 @@ import {
   type Customer,
 } from "../../lib/vehicles";
 import { useGarage } from "../../state/session";
-import { Button, Check, Field, Heading, Item, Note, Screen } from "../../ui/kit";
+import { Button, Card, CardHeader, Check, Field, IconButton, LineRow, Note, Screen } from "../../ui/kit";
 
 export default function CustomerPage() {
   const { t, i18n } = useTranslation();
@@ -47,7 +47,6 @@ export default function CustomerPage() {
     return (
       <Screen title={t("customer.title")}>
         <Note tone="danger">{error ?? t("errors.notFound")}</Note>
-        <Button variant="link" title={t("common.cancel")} onPress={() => router.back()} />
       </Screen>
     );
   }
@@ -93,36 +92,50 @@ export default function CustomerPage() {
     ]);
   };
 
+  const dueTotal = due.reduce((sum, j) => sum + j.balance_paisa, 0);
+
   return (
-    <Screen title={c.name}>
-      <Item title={nationalPhone(c.phone)} subtitle={t("customer.call")} onPress={() => void Linking.openURL(`tel:${c.phone}`)} />
-      <Check label={t("customer.consent")} value={consent} onChange={(v) => (savingConsent ? undefined : void toggleConsent(v))} />
-      <Note>{t("customer.consentNote")}</Note>
-      {c.notes ? <Note>{c.notes}</Note> : null}
+    <Screen
+      title={c.name}
+      subtitle={nationalPhone(c.phone)}
+      right={<IconButton icon="phone" label={`${t("customer.call")} ${nationalPhone(c.phone)}`} onPress={() => void Linking.openURL(`tel:${c.phone}`)} />}
+    >
       {error ? <Note tone="danger">{error}</Note> : null}
       {due.length > 0 ? (
-        <>
-          <Heading>{t("dues.customerDue", { amount: formatNpr(due.reduce((s, j) => s + j.balance_paisa, 0), lang) })}</Heading>
+        <Card>
+          <CardHeader title={t("dues.customerDue", { amount: formatNpr(dueTotal, lang) })} />
           {due.map((j) => (
-            <Item
+            <LineRow
               key={j.id}
-              title={`#${j.number} · ${formatNpr(j.balance_paisa, lang)}`}
+              title={`#${j.number}`}
               subtitle={bsDate(j.delivered_at, lang)}
+              amount={formatNpr(j.balance_paisa, lang)}
               onPress={() => router.push({ pathname: "/job/[id]", params: { id: j.id } })}
             />
           ))}
-        </>
+        </Card>
       ) : null}
-      <Heading>{t("customer.vehicles")}</Heading>
-      {c.vehicles.map((v) => (
-        <Item
-          key={v.id}
-          title={plateText(v.identifier_key, lang)}
-          subtitle={vehicleLine(v.attributes, t)}
-          onPress={() => router.push({ pathname: "/vehicle/[id]", params: { id: v.id } })}
-        />
-      ))}
-      <Button variant="link" title={t("common.edit")} onPress={() => setEditing(true)} />
+      <Card>
+        <CardHeader title={t("customer.vehicles")} />
+        {c.vehicles.map((v) => (
+          <LineRow
+            key={v.id}
+            title={plateText(v.identifier_key, lang)}
+            subtitle={vehicleLine(v.attributes, t)}
+            amount="›"
+            onPress={() => router.push({ pathname: "/vehicle/[id]", params: { id: v.id } })}
+          />
+        ))}
+      </Card>
+      <Card>
+        <CardHeader title={t("customer.reminders")} />
+        <Check label={t("customer.consent")} value={consent} onChange={(v) => (savingConsent ? undefined : void toggleConsent(v))} />
+        <Note>{t("customer.consentNote")}</Note>
+      </Card>
+      <Card>
+        <CardHeader title={t("customer.title")} action={{ label: t("common.edit"), onPress: () => setEditing(true) }} />
+        <Note>{c.notes || nationalPhone(c.phone)}</Note>
+      </Card>
       {canArchive ? <Button variant="link" title={t("customer.archive")} onPress={archive} /> : null}
     </Screen>
   );
@@ -156,13 +169,12 @@ function EditCustomer({ c, onDone }: { c: Customer; onDone: () => void }) {
   }
 
   return (
-    <Screen title={t("common.edit")}>
+    <Screen title={t("common.edit")} onBack={onDone}>
       <Field label={t("customer.name")} value={name} onChangeText={setName} maxLength={80} />
       <Field label={t("customer.phone")} value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={16} />
       <Field label={t("common.notes")} value={notes} onChangeText={setNotes} maxLength={500} multiline />
       {error ? <Note tone="danger">{error}</Note> : null}
       <Button title={t("common.save")} onPress={save} busy={busy} />
-      <Button variant="link" title={t("common.cancel")} onPress={onDone} />
     </Screen>
   );
 }

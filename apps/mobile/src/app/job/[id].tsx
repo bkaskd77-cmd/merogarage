@@ -13,7 +13,7 @@ import {
   type JobStatus,
   type LineKind,
 } from "@garage/core";
-import { router, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Alert, Linking, Share } from "react-native";
@@ -88,7 +88,6 @@ export default function JobCard() {
     return (
       <Screen title={t("job.newTitle")}>
         <Note tone="danger">{error ?? t("errors.notFound")}</Note>
-        <Button variant="link" title={t("common.cancel")} onPress={() => router.back()} />
       </Screen>
     );
   }
@@ -336,7 +335,6 @@ function LineForm({ job, line, position, onDone }: { job: Job; line: JobLine | n
       {error ? <Note tone="danger">{error}</Note> : null}
       <Button title={t("common.save")} onPress={save} busy={busy} />
       {line ? <Button variant="link" title={t("job.deleteLine")} onPress={remove} /> : null}
-      <Button variant="link" title={t("common.cancel")} onPress={onDone} />
     </Screen>
   );
 }
@@ -365,7 +363,6 @@ function DiscountForm({ job, onDone }: { job: Job; onDone: () => void }) {
       <Field label={t("job.discount")} value={value} onChangeText={setValue} keyboardType="decimal-pad" maxLength={12} autoFocus />
       {error ? <Note tone="danger">{error}</Note> : null}
       <Button title={t("common.save")} onPress={save} busy={busy} />
-      <Button variant="link" title={t("common.cancel")} onPress={onDone} />
     </Screen>
   );
 }
@@ -425,7 +422,6 @@ function DetailsForm({ job, staff, onDone }: { job: Job; staff: Staff[]; onDone:
       <Field label={t("common.notes")} value={notes} onChangeText={setNotes} maxLength={1000} multiline />
       {error ? <Note tone="danger">{error}</Note> : null}
       <Button title={t("common.save")} onPress={save} busy={busy} />
-      <Button variant="link" title={t("common.cancel")} onPress={onDone} />
     </Screen>
   );
 }
