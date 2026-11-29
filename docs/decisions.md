@@ -3,6 +3,7 @@ One line per decision: date, decision, why. Newest first.
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-11-29 | Step 3: estimate link is shared by the garage from its own phone (Android share sheet: WhatsApp/Viber/SMS), no SMS provider needed; built in 3 reviewed parts (A job cards, B link page + approval, C photos); line prices suggested from the garage's past jobs; all staff may set prices (audited). | Owner's choices |
 | 2026-11-29 | Step 2 security rules read the user's garages **once per query** (`private.my_org_ids()` + `= any`) instead of a check per row. Search with 20,000 vehicles in one garage: ~650 ms → 21–44 ms; 200 vehicles: 1–5 ms. Same 36 security tests pass. Use this pattern for all new org tables. | Built for scale |
 | 2026-11-29 | `global_vehicles` has RLS on and **no policies** on purpose (apps can't read or write it; only server triggers do). The advisor's INFO note about it is expected. | Privacy: nothing shown across garages |
 | 2026-11-29 | Plate normalizer exists twice (TypeScript for the app/offline, SQL for the server), kept identical by one shared fixture (90 cases) that CI runs against both. | Same rules everywhere; server never trusts the app |
