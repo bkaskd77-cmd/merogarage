@@ -7,6 +7,7 @@ import { errorKey } from "../lib/errors";
 import { plateText, relTime, uiLang } from "../lib/format";
 import { approvalState, callPending, listOpenJobs, type JobListRow } from "../lib/jobs";
 import { duesTotal } from "../lib/payments";
+import { remindersDueCount } from "../lib/reminders";
 import type { Membership } from "../state/session";
 import { Item, Note, Pill, type PillTone } from "../ui/kit";
 import { colors, fonts, radius } from "../ui/theme";
@@ -18,6 +19,7 @@ export function JobsTab({ garage }: { garage: Membership }) {
   const [rows, setRows] = useState<JobListRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dues, setDues] = useState<{ customers: number; due_paisa: number } | null>(null);
+  const [remCount, setRemCount] = useState(0);
   const num = (n: number) => (lang === "ne" ? toNepaliDigits(String(n)) : String(n));
 
   useFocusEffect(
@@ -26,6 +28,9 @@ export function JobsTab({ garage }: { garage: Membership }) {
       duesTotal(garage.orgId)
         .then((d) => live && setDues(d))
         .catch(() => live && setDues(null));
+      remindersDueCount(garage.orgId)
+        .then((n) => live && setRemCount(n))
+        .catch(() => live && setRemCount(0));
       listOpenJobs(garage.orgId)
         .then((r) => {
           if (!live) return;
@@ -48,6 +53,12 @@ export function JobsTab({ garage }: { garage: Membership }) {
             <Text style={s.dueAmount}>{formatNpr(dues.due_paisa, lang)}</Text>
           </View>
           <Text style={s.dueLink}>{t("dues.see")}</Text>
+        </Pressable>
+      ) : null}
+      {remCount > 0 ? (
+        <Pressable onPress={() => router.push("/reminders")} accessibilityRole="button" style={({ pressed }) => [s.rem, pressed && { opacity: 0.8 }]}>
+          <Text style={s.remLabel}>{t("reminders.banner", { n: remCount >= 100 ? `${num(99)}+` : num(remCount) })}</Text>
+          <Text style={s.remLink}>{t("dues.see")}</Text>
         </Pressable>
       ) : null}
       {error ? <Note tone="danger">{error}</Note> : null}
@@ -106,4 +117,7 @@ const s = StyleSheet.create({
   dueAmount: { fontFamily: fonts.bold, fontSize: 20, color: colors.warn },
   dueLink: { fontFamily: fonts.semibold, fontSize: 15, color: colors.warn },
   group: { gap: 10, marginTop: 4 },
+  rem: { backgroundColor: colors.infoBg, borderRadius: radius.card, paddingHorizontal: 14, minHeight: 52, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  remLabel: { fontFamily: fonts.bold, fontSize: 17, color: colors.info },
+  remLink: { fontFamily: fonts.semibold, fontSize: 15, color: colors.info },
 });

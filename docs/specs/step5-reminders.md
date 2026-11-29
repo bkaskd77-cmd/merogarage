@@ -1,6 +1,6 @@
 # Step 5 spec: Reminders (free now, paid later)
 
-Owner: Claude (PM/architect) · Reviewer/approver: you · Status: **Approved, building Part A** · 29 Nov 2026
+Owner: Claude (PM/architect) · Reviewer/approver: you · Status: **Part A built, in review** (Part B next) · 29 Nov 2026
 Pains solved: customers forget service, bluebook and insurance dates, so the garage loses repeat work (see `mvp.md`).
 Owner decision (29 Nov): **free for now** (the garage taps Send on its own phone), **paid automatic SMS later**, built so it can be switched on per garage.
 
@@ -9,7 +9,7 @@ Owner decision (29 Nov): **free for now** (the garage taps Send on its own phone
 - Count how many reminded customers **come back** (for the Today screen in Step 6 and for the pilot results).
 
 ## 2. What gets reminded
-- **Service due:** when a job is delivered, the next service date is set automatically (default **90 days for two-wheelers, 180 days for cars and other vehicles**; the garage can change the default in Settings and the date on the job). Kilometre-based estimates come later, once we have enough odometer history.
+- **Service due:** when a job is delivered, the next service date is set automatically (default **90 days for two-wheelers, 180 days for cars and other vehicles**; the garage can change the default in Settings and the date on the vehicle page). Kilometre-based estimates come later, once we have enough odometer history.
 - **Bluebook renewal** and **insurance expiry:** dates entered on the vehicle page (Nepali BS date picker); the reminder comes a week before.
 - **Custom:** a date and a short note the garage sets on a vehicle ("check brakes again").
 
@@ -39,7 +39,9 @@ Owner decision (29 Nov): **free for now** (the garage taps Send on its own phone
 
 ## 6. Data (generic core)
 - `reminder_settings` per garage: service interval days per vehicle type, sending mode (`manual` now).
-- `reminders`: org, asset, customer, kind (`service` / `bluebook` / `insurance` / `custom`), due_on (Nepal date), note, status (`scheduled` / `sent` / `done` / `skipped`), snoozed_until, sent_at, sent_by, channel (`whatsapp` / `sms` / `call` / `auto_sms` later), cost_paisa, came_back_job_id.
+- `reminders`: org, asset, customer, kind (`service` / `bluebook` / `insurance` / `custom`), due_on (Nepal date), note, status (`scheduled` / `sent` / `skipped`; "Done" = sent with channel `call`), snoozed_until, remind_on (list date, set by the server), source job, sent_at, sent_by, channel (`whatsapp` / `sms` / `call` / `auto_sms` later), cost_paisa.
+- "Came back" is counted from jobs, not stored: a job for the same vehicle within 60 days after the reminder was sent.
+- The night lock is strict in the app (21:00); the server still records a send confirmed until 21:15 (tap before 21:00, "Sent?" after).
 - Vehicle dates live in `assets.attributes` (rule 10).
 - Created by the server when a job is delivered or a vehicle date changes; old scheduled reminders of the same kind are replaced, not stacked.
 - Row-level security like earlier steps, indexes on (org_id, due_on, status), paged lists, audit trail.
@@ -52,8 +54,8 @@ Owner decision (29 Nov): **free for now** (the garage taps Send on its own phone
 Automatic paid SMS or WhatsApp sending (later, per garage) · kilometre-based service estimates · garage-edited message templates · any marketing messages.
 
 ## 9. Done when
-- [ ] Tests for the rules: next service date, night lock in Nepal time, 7-day spacing, consent and opt-out, BS dates, "came back" counting.
-- [ ] Security tests: garage B can't see or change A's reminders; customers without consent never appear.
-- [ ] Reminders list loads in under 1 second with 20,000 reminders.
+- [x] Tests for the rules: next service date, night lock in Nepal time, 7-day spacing, consent and opt-out, BS dates, "came back" counting (27 core + 58 database tests, Part A).
+- [x] Security tests: garage B can't see or change A's reminders; customers without consent never appear.
+- [x] Reminders list loads in under 1 second with 20,000 reminders (about 110 ms on dev).
 - [ ] On a phone: WhatsApp and SMS open with the right number and message; marking sent works.
 - [ ] All strings in Nepali and English; typecheck, lint, tests, CI green; no new advisor warnings.

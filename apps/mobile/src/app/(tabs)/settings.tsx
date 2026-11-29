@@ -1,11 +1,14 @@
+import { SERVICE_DAY_OPTIONS, toNepaliDigits, type ServiceDays } from "@garage/core";
+import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { setLanguage } from "../../i18n";
 import { errorKey } from "../../lib/errors";
 import { uiLang } from "../../lib/format";
 import { getMechanicsTakePayments, setMechanicsTakePayments } from "../../lib/payments";
+import { getServiceDays, saveServiceDays } from "../../lib/reminders";
 import { useGarage, useSession } from "../../state/session";
-import { Button, Card, Check, Heading, Note, Pill, Screen } from "../../ui/kit";
+import { Button, Card, Check, Choices, Heading, Note, Pill, Row, Screen } from "../../ui/kit";
 
 /** Settings tab: garage and role, owner-only garage settings, language, sign out. */
 export default function Settings() {
@@ -16,6 +19,26 @@ export default function Settings() {
   const [mechanicsPay, setMechanicsPay] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   const isOwner = garage?.role === "owner";
+  const canEditReminders = garage?.role === "owner" || garage?.role === "manager";
+  const [days, setDays] = useState<ServiceDays | null>(null);
+  const [remError, setRemError] = useState<string | null>(null);
+  const num = (n: number) => (lang === "ne" ? toNepaliDigits(String(n)) : String(n));
+  const dayOptions = SERVICE_DAY_OPTIONS.map((d) => ({ value: String(d), label: t("reminders.days", { n: num(d) }) }));
+
+  useEffect(() => {
+    if (garage) getServiceDays(garage.orgId).then(setDays).catch((e) => setRemError(t(errorKey(e))));
+  }, [garage, t]);
+
+  const changeDays = async (patch: Partial<ServiceDays>) => {
+    if (!garage || !days) return;
+    setRemError(null);
+    try {
+      await saveServiceDays(garage.orgId, { ...days, ...patch });
+      setDays(await getServiceDays(garage.orgId));
+    } catch (e) {
+      setRemError(t(errorKey(e)));
+    }
+  };
 
   useEffect(() => {
     if (garage && isOwner) getMechanicsTakePayments(garage.orgId).then(setMechanicsPay).catch((e) => setError(t(errorKey(e))));
@@ -49,6 +72,25 @@ export default function Settings() {
           {error ? <Note tone="danger">{error}</Note> : null}
         </Card>
       ) : null}
+
+      <Card>
+        <Heading>{t("reminders.settingsTitle")}</Heading>
+        <Button variant="outline" title={t("reminders.open")} onPress={() => router.push("/reminders")} />
+        {days && canEditReminders ? (
+          <>
+            <Choices label={t("reminders.twoWheeler")} options={dayOptions} value={String(days.two_wheeler)} onChange={(v) => void changeDays({ two_wheeler: Number(v) })} />
+            <Choices label={t("reminders.car")} options={dayOptions} value={String(days.car)} onChange={(v) => void changeDays({ car: Number(v), other: Number(v) })} />
+          </>
+        ) : null}
+        {days && !canEditReminders ? (
+          <>
+            <Row label={t("reminders.twoWheeler")} value={t("reminders.days", { n: num(days.two_wheeler) })} />
+            <Row label={t("reminders.car")} value={t("reminders.days", { n: num(days.car) })} />
+          </>
+        ) : null}
+        <Note>{t("reminders.settingsNote")}</Note>
+        {remError ? <Note tone="danger">{remError}</Note> : null}
+      </Card>
 
       <Card>
         <Heading>{t("common.language")}</Heading>

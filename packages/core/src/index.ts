@@ -4,6 +4,7 @@ export * from "./jobs";
 export * from "./phone";
 export * from "./photos";
 export * from "./plate";
+export * from "./reminders";
 export * from "./money";
 export * from "./payments";
 export * from "./roles";

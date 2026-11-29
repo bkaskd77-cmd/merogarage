@@ -1,10 +1,13 @@
 import {
+  adToBs,
   can,
+  formatBs,
   formatNpr,
   FUELS,
   isRecognizedPlate,
   nepalMobileSchema,
   plateSchema,
+  toNepaliDigits,
   VEHICLE_KINDS,
   vehicleAttributesSchema,
   type Fuel,
@@ -17,9 +20,10 @@ import { ActivityIndicator, Alert, Linking } from "react-native";
 import { errorKey } from "../../lib/errors";
 import { nationalPhone, plateText, relTime, uiLang, vehicleLine } from "../../lib/format";
 import { listVehicleJobs, type VehicleJobRow } from "../../lib/jobs";
+import { getVehicleConsent, listVehicleReminders, setServiceReminder, type VehicleReminder } from "../../lib/reminders";
 import { archiveVehicle, changeOwner, getVehicle, updateVehicle, type Vehicle } from "../../lib/vehicles";
 import { useGarage } from "../../state/session";
-import { Button, Card, CardHeader, Choices, Field, IconButton, LineRow, Note, Screen } from "../../ui/kit";
+import { Button, Card, CardHeader, Choices, Field, IconButton, LineRow, Note, Row, Screen } from "../../ui/kit";
 
 type Mode = "view" | "edit" | "owner";
 
@@ -32,11 +36,16 @@ export default function VehiclePage() {
   const [mode, setMode] = useState<Mode>("view");
   const [error, setError] = useState<string | null>(null);
   const [jobs, setJobs] = useState<VehicleJobRow[]>([]);
+  const [rems, setRems] = useState<VehicleReminder[]>([]);
+  const [consent, setConsent] = useState<boolean | null>(null);
+  const [pickService, setPickService] = useState(false);
 
   const reload = useCallback(async () => {
     try {
-      const [vehicle, history] = await Promise.all([getVehicle(id), listVehicleJobs(id)]);
+      const [vehicle, history, reminders] = await Promise.all([getVehicle(id), listVehicleJobs(id), listVehicleReminders(id)]);
       setJobs(history);
+      setRems(reminders);
+      setConsent(vehicle?.customer ? await getVehicleConsent(vehicle.customer.id) : null);
       setV(vehicle);
     } catch (e) {
       setError(t(errorKey(e)));
@@ -67,6 +76,19 @@ export default function VehiclePage() {
   if (mode === "owner") return <ChangeOwner v={v} onDone={done} />;
 
   const canArchive = !!garage && can(garage.role, "customer.archive");
+  const num = (n: number) => (lang === "ne" ? toNepaliDigits(String(n)) : String(n));
+  const service = rems.find((r) => r.kind === "service");
+  const serviceBs = service ? adToBs(service.remind_on) : null;
+  const changeService = async (days: number | null) => {
+    setError(null);
+    try {
+      await setServiceReminder(v.id, days);
+      setPickService(false);
+      setRems(await listVehicleReminders(v.id));
+    } catch (e) {
+      setError(t(errorKey(e)));
+    }
+  };
   const archive = () =>
     Alert.alert(t("vehicle.archive"), t("vehicle.archiveConfirm"), [
       { text: t("common.cancel"), style: "cancel" },
@@ -112,6 +134,22 @@ export default function VehiclePage() {
           />
         </Card>
       ) : null}
+      <Card>
+        <CardHeader title={t("reminders.settingsTitle")} action={{ label: t("reminders.change"), onPress: () => setPickService(!pickService) }} />
+        <Row label={t("reminders.nextService")} value={serviceBs ? formatBs(serviceBs, lang) : t("reminders.notSet")} />
+        {pickService ? (
+          <>
+            <Choices
+              label={t("reminders.nextService")}
+              options={[30, 60, 90, 180].map((d) => ({ value: String(d), label: t("reminders.inMonths", { n: num(d / 30) }) }))}
+              value={undefined}
+              onChange={(d) => void changeService(Number(d))}
+            />
+            {service ? <Button variant="link" title={t("reminders.remove")} onPress={() => void changeService(null)} /> : null}
+          </>
+        ) : null}
+        {consent === false ? <Note tone="warn">{t("reminders.noConsent")}</Note> : null}
+      </Card>
       <Card>
         <CardHeader title={t("vehicle.title")} action={{ label: t("common.edit"), onPress: () => setMode("edit") }} />
         <Note>{[vehicleLine(v.attributes, t), v.attributes.fuel ? t(`vehicle.fuels.${v.attributes.fuel}`) : ""].filter(Boolean).join(" · ") || "—"}</Note>
