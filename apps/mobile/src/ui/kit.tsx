@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { router, useCanGoBack } from "expo-router";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
@@ -29,7 +29,8 @@ type ScreenProps = {
 export function Screen({ title, subtitle, back, right, fab, onBack, children }: ScreenProps) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const canBack = !!onBack || (back ?? router.canGoBack());
+  const canGoBack = useCanGoBack();
+  const canBack = !!onBack || (back ?? canGoBack);
   return (
     <SafeAreaView edges={["top", "left", "right"]} style={s.safe}>
       {title ? (
