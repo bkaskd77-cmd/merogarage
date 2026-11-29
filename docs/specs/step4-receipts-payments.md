@@ -1,6 +1,6 @@
 # Step 4 spec: Receipt, payments and udharo (credit)
 
-Owner: Claude (PM/architect) · Reviewer/approver: you · Status: **Part A built, in review** (branch `step-4a-payments`) · 29 Nov 2026
+Owner: Claude (PM/architect) · Reviewer/approver: you · Status: **Part A merged; Part B built, in review** (branch `step-4b-receipts`) · 29 Nov 2026
 Owner decisions (29 Nov): receipt = the same private link · "Remind" shares from the garage's phone · 2 reviewed parts · payments recorded by owner, manager and cashier; a garage setting **"Mechanics can record payments"** (off by default, owner can switch on). An owner who also works as the mechanic is the owner in the app, so they can always record payments.
 Pains solved: credit (udharo) tracked by memory or notebook, so money is lost; the vehicle owner has no clear receipt (see `mvp.md`).
 
@@ -45,7 +45,7 @@ Automatic SMS reminders for dues (Step 5) · online payments, payment gateways, 
 
 ## 8. Build parts (each reviewed before the next)
 - **Part A:** BS calendar, payments, paid/balance, void, due list with Remind, the mechanics setting. **Built:** BS converter verified against the published calendar (14 month starts in 2081–2084 + today = 13 Mangsir 2083); 30 payment tests on dev; due list 63–121 ms with 20,000 unpaid jobs; 34 new unit tests. Advance payments are allowed up to the current job total (a payment can never exceed the balance).
-- **Part B:** receipt numbers and the receipt on the link page; Share receipt.
+- **Part B:** receipt numbers and the receipt on the link page; Share receipt. **Built:** receipt numbers per garage at first delivery (kept on re-delivery); the link shows "Receipt" with number, BS date, paid, balance and non-voided payments (no notes, no staff names, no customer phone); 14 tests on dev; 3 new web tests; checked end to end on a phone-sized screen with fake data (removed).
 
 ## 9. Done when
 - [ ] BS converter: tests pass for every month start of 2080–2086 BS against the official calendar.

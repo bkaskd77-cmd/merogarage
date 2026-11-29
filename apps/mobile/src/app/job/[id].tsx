@@ -18,7 +18,7 @@ import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Alert, Linking, Share } from "react-native";
 import { estimateLink, linkPageReady } from "../../lib/config";
 import { errorKey } from "../../lib/errors";
-import { eveningIso, nationalPhone, plateText, relTime, uiLang } from "../../lib/format";
+import { bsDate, eveningIso, nationalPhone, plateText, relTime, uiLang } from "../../lib/format";
 import {
   addLine,
   approvalState,
@@ -122,10 +122,11 @@ export default function JobCard() {
     }
   };
   const move = (to: JobStatus) => run(() => updateJob(job.id, { status: to }));
+  const isReceipt = job.status === "delivered" && job.receipt_no != null;
   const share = () =>
     run(async () => {
       const token = await shareJobLink(job.id);
-      const message = t("job.shareMessage", {
+      const message = t(isReceipt ? "job.receiptMessage" : "job.shareMessage", {
         name: job.customer?.name.split(" ")[0] ?? "",
         garage: garage.orgName,
         plate: job.asset ? plateText(job.asset.identifier_key, lang) : "",
@@ -205,8 +206,9 @@ export default function JobCard() {
             : t("job.approvalChanged")}
       </Note>
       {callPending(job) ? <Note tone="danger">{t("job.callRequested", { when: relTime(job.call_requested_at!, t, lang) })}</Note> : null}
+      {isReceipt && job.delivered_at ? <Note>{t("job.receiptNo", { n: job.receipt_no, date: bsDate(job.delivered_at, lang) })}</Note> : null}
       {linkPageReady ? (
-        <Button title={t("job.share")} onPress={() => void share()} busy={busy} />
+        <Button title={t(isReceipt ? "job.shareReceipt" : "job.share")} onPress={() => void share()} busy={busy} />
       ) : (
         <Note>{t("job.linkNotReady")}</Note>
       )}

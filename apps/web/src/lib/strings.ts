@@ -36,6 +36,13 @@ export const ne = {
   inDays: "{n} दिनपछि",
   readyBy: "दिने समय: {when}",
   footer: "मेरो ग्यारेज",
+  receipt: "रसिद",
+  receiptNo: "रसिद नं. {n}",
+  paid: "भुक्तानी भयो",
+  balance: "बाँकी",
+  fullyPaid: "पूरा भुक्तानी भयो ✓",
+  payments: "भुक्तानी",
+  methods: { cash: "नगद", qr: "QR", bank: "बैंक" },
 } as const;
 
 type Shape<T> = { [K in keyof T]: T[K] extends string ? string : Shape<T[K]> };
@@ -77,6 +84,13 @@ export const en: Shape<typeof ne> = {
   inDays: "in {n} days",
   readyBy: "Ready by: {when}",
   footer: "MeroGarage",
+  receipt: "Receipt",
+  receiptNo: "Receipt no. {n}",
+  paid: "Paid",
+  balance: "Balance",
+  fullyPaid: "Fully paid ✓",
+  payments: "Payments",
+  methods: { cash: "Cash", qr: "QR", bank: "Bank" },
 };
 
 export type Lang = "ne" | "en";

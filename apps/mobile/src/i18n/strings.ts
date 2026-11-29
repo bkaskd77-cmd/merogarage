@@ -141,6 +141,9 @@ export const ne = {
     voidPayment: "यो भुक्तानी रद्द गर्नुहोस्",
     voidReason: "किन रद्द गर्ने?",
     overpaid: "कुलभन्दा {{amount}} बढी भुक्तानी भएको छ।",
+    receiptNo: "रसिद नं. R-{{n}} · {{date}}",
+    shareReceipt: "ग्राहकलाई रसिद पठाउनुहोस्",
+    receiptMessage: "नमस्ते {{name}} जी, {{garage}} को रसिद (गाडी {{plate}}) यहाँ हेर्नुहोस्: {{url}}",
   },
   dues: {
     title: "बाँकी भुक्तानी (उधारो)",
@@ -345,6 +348,9 @@ export const en: Shape<typeof ne> = {
     voidPayment: "Void this payment",
     voidReason: "Why void it?",
     overpaid: "{{amount}} more than the total has been paid.",
+    receiptNo: "Receipt no. R-{{n}} · {{date}}",
+    shareReceipt: "Send receipt to customer",
+    receiptMessage: "Namaste {{name}} ji, here is your receipt from {{garage}} (vehicle {{plate}}): {{url}}",
   },
   dues: {
     title: "Payment due (udharo)",

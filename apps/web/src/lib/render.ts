@@ -1,4 +1,4 @@
-import { formatNpr, formatPlate, toNepaliDigits } from "@garage/core";
+import { formatBs, formatNpr, formatPlate, nepalDateBs, toNepaliDigits } from "@garage/core";
 import { fill, strings, type Lang } from "./strings";
 
 /**
@@ -7,7 +7,7 @@ import { fill, strings, type Lang } from "./strings";
  */
 
 export type PublicJob = {
-  garage: { name: string; phone: string } | null;
+  garage: { name: string; phone: string; address?: string | null } | null;
   plate: string | null;
   customer_first_name: string | null;
   job: {
@@ -19,12 +19,16 @@ export type PublicJob = {
     subtotal_paisa: number;
     discount_paisa: number;
     total_paisa: number;
+    paid_paisa?: number;
+    balance_paisa?: number;
+    receipt_no?: number | null;
     estimate_version: number;
     approved_version: number | null;
     approved_at: string | null;
     call_requested_at: string | null;
   };
   lines: Array<{ kind: "labour" | "part" | "other"; description: string; qty: number; unit_price_paisa: number; line_total_paisa: number }>;
+  payments?: Array<{ amount_paisa: number; method: "cash" | "qr" | "bank"; received_at: string }>;
   events: Array<{ kind: "status" | "approval" | "call_request"; status: PublicJob["job"]["status"] | null; at: string }>;
 };
 
@@ -57,6 +61,12 @@ export function relTime(iso: string, lang: Lang, now: Date = new Date()): string
 }
 
 const OPEN = new Set(["received", "working", "waiting_parts", "ready"]);
+
+/** Nepali (BS) date of a stored UTC time, e.g. "२०८३ मंसिर १३". */
+export function bsDate(iso: string, lang: Lang): string {
+  const bs = nepalDateBs(iso);
+  return bs ? formatBs(bs, lang) : iso.slice(0, 10);
+}
 
 export function renderJobPage(data: PublicJob, lang: Lang, notice: Notice, now: Date = new Date()): string {
   const s = strings(lang);
@@ -103,9 +113,27 @@ export function renderJobPage(data: PublicJob, lang: Lang, notice: Notice, now: 
     action += `<p>${e(fill(s.callRequested, { when: relTime(j.call_requested_at, lang, now) }))}</p>`;
   }
 
+  const isReceipt = j.status === "delivered" && j.receipt_no != null;
+  const payments = data.payments ?? [];
+  const paid = j.paid_paisa ?? 0;
+  const balance = j.balance_paisa ?? j.total_paisa - paid;
+  const moneyRows =
+    payments.length || isReceipt
+      ? `<tr><td>${e(s.paid)}</td><td class="r">${money(paid)}</td></tr><tr class="total"><td>${e(s.balance)}</td><td class="r">${money(Math.max(balance, 0))}</td></tr>`
+      : "";
+  const paymentList = payments.length
+    ? `<h2>${e(s.payments)}</h2><ul>${payments
+        .map((p) => `<li>${e(bsDate(p.received_at, lang))} · ${e(s.methods[p.method])} · ${money(p.amount_paisa)}</li>`)
+        .join("")}</ul>${isReceipt && balance <= 0 ? `<p class="ok">${e(s.fullyPaid)}</p>` : ""}`
+    : "";
+  const receiptHead =
+    isReceipt && j.delivered_at
+      ? `<p class="receipt"><strong>${e(fill(s.receiptNo, { n: digits(`R-${j.receipt_no}`) }))}</strong> · ${e(bsDate(j.delivered_at, lang))}</p>`
+      : "";
+
   const body = `
 <header>
-  <h1>${e(data.garage?.name ?? "")}</h1>
+  <div><h1>${e(data.garage?.name ?? "")}</h1>${data.garage?.address ? `<small>${e([...new Set(data.garage.address.split(", "))].join(", "))}</small>` : ""}</div>
   ${data.garage?.phone ? `<a class="btn" href="tel:${e(data.garage.phone)}">${e(s.call)}</a>` : ""}
 </header>
 ${noticeText ? `<p class="notice">${e(noticeText)}</p>` : ""}
@@ -118,18 +146,21 @@ ${data.customer_first_name ? `<p>${e(fill(s.hello, { name: data.customer_first_n
   <p><strong>${e(s.complaint)}:</strong> ${e(j.complaint)}</p>
 </section>
 <section>
-  <h2>${e(s.estimate)}</h2>
+  <h2>${e(isReceipt ? s.receipt : s.estimate)}</h2>
+  ${receiptHead}
   ${data.lines.length ? `<table>${lines}
     <tr class="sum"><td>${e(s.subtotal)}</td><td class="r">${money(j.subtotal_paisa)}</td></tr>
     ${j.discount_paisa > 0 ? `<tr><td>${e(s.discount)}</td><td class="r">- ${money(j.discount_paisa)}</td></tr>` : ""}
     <tr class="total"><td>${e(s.total)}</td><td class="r">${money(j.total_paisa)}</td></tr>
+    ${moneyRows}
   </table>` : ""}
+  ${paymentList}
   ${action}
 </section>
 ${timeline ? `<section><h2>${e(s.timeline)}</h2><ul>${timeline}</ul></section>` : ""}
 <footer><a href="?lang=${otherLang}">${e(s.switchLang)}</a> · ${e(s.footer)}</footer>`;
 
-  return page(lang, s.title, body);
+  return page(lang, isReceipt ? `${s.receipt} · ${data.garage?.name ?? ""}` : s.title, body);
 }
 
 export function renderNotFound(lang: Lang): string {
@@ -141,4 +172,4 @@ function page(lang: Lang, title: string, body: string): string {
   return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${escapeHtml(title)}</title><style>${CSS}</style></head><body><main>${body}</main></body></html>`;
 }
 
-const CSS = `body{margin:0;font-family:system-ui,"Noto Sans Devanagari",sans-serif;color:#1a1a1a;background:#f5f7f6;line-height:1.5}main{max-width:560px;margin:0 auto;padding:16px}header{display:flex;justify-content:space-between;align-items:center;gap:12px}h1{font-size:22px;margin:8px 0}h2{font-size:18px;margin:4px 0 8px}section{background:#fff;border:1px solid #c9d3cf;border-radius:12px;padding:14px;margin:12px 0}.plate{font-size:24px;font-weight:700;margin:0}.badge{background:#0b6e4f;color:#fff;border-radius:16px;padding:2px 10px}table{width:100%;border-collapse:collapse}td{padding:8px 0;border-bottom:1px solid #e6ece9;vertical-align:top}small{color:#5f6b66}.r{text-align:right;white-space:nowrap}.sum td{border-bottom:none}.total td{font-size:19px;font-weight:700;border-bottom:none}form{display:flex;flex-direction:column;gap:10px;margin-top:12px}button,.btn{font-size:18px;padding:14px;border-radius:12px;border:1.5px solid #0b6e4f;background:#fff;color:#0b6e4f;font-weight:700;text-align:center;text-decoration:none}.btn{font-size:15px;padding:10px 12px;white-space:nowrap}button.primary{background:#0b6e4f;color:#fff}.notice{background:#e7f4ee;border-radius:12px;padding:12px;font-weight:600}.ok{color:#0b6e4f;font-weight:600}.warn{color:#b42318;font-weight:600}ul{padding-left:18px;margin:0}footer{text-align:center;color:#5f6b66;font-size:14px;padding:12px}footer a{color:#0b6e4f}`;
+const CSS = `body{margin:0;font-family:system-ui,"Noto Sans Devanagari",sans-serif;color:#1a1a1a;background:#f5f7f6;line-height:1.5}main{max-width:560px;margin:0 auto;padding:16px}header{display:flex;justify-content:space-between;align-items:center;gap:12px}h1{font-size:22px;margin:8px 0}h2{font-size:18px;margin:4px 0 8px}section{background:#fff;border:1px solid #c9d3cf;border-radius:12px;padding:14px;margin:12px 0}.plate{font-size:24px;font-weight:700;margin:0}.badge{background:#0b6e4f;color:#fff;border-radius:16px;padding:2px 10px}table{width:100%;border-collapse:collapse}td{padding:8px 0;border-bottom:1px solid #e6ece9;vertical-align:top}small{color:#5f6b66}.r{text-align:right;white-space:nowrap}.sum td{border-bottom:none}.total td{font-size:19px;font-weight:700;border-bottom:none}form{display:flex;flex-direction:column;gap:10px;margin-top:12px}button,.btn{font-size:18px;padding:14px;border-radius:12px;border:1.5px solid #0b6e4f;background:#fff;color:#0b6e4f;font-weight:700;text-align:center;text-decoration:none}.btn{font-size:15px;padding:10px 12px;white-space:nowrap}button.primary{background:#0b6e4f;color:#fff}.notice{background:#e7f4ee;border-radius:12px;padding:12px;font-weight:600}.ok{color:#0b6e4f;font-weight:600}.receipt{margin:0 0 8px}.warn{color:#b42318;font-weight:600}ul{padding-left:18px;margin:0}footer{text-align:center;color:#5f6b66;font-size:14px;padding:12px}footer a{color:#0b6e4f}`;

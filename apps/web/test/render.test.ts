@@ -125,3 +125,30 @@ describe("language switch", () => {
     expect(renderJobPage(job(), "en", null, now)).toContain('href="?lang=ne">नेपाली</a>');
   });
 });
+
+describe("receipt", () => {
+  const delivered = job(
+    { status: "delivered", delivered_at: "2026-11-29T06:00:00Z", receipt_no: 7, paid_paisa: 100000, balance_paisa: 35000 },
+    { garage: { name: "Ganesh Auto", phone: "+9779800000001", address: "Kalanki, Kathmandu" }, payments: [{ amount_paisa: 100000, method: "cash", received_at: "2026-11-29T06:00:00Z" }] },
+  );
+  it("shows the receipt number, BS date, payments and balance in Nepali", () => {
+    const html = renderJobPage(delivered, "ne", null, now);
+    expect(html).toContain("<h2>रसिद</h2>");
+    expect(html).toContain("रसिद नं. R-७");
+    expect(html).toContain("२०८३ मंसिर १३");
+    expect(html).toContain("नगद");
+    expect(html).toContain("रु ३५०");
+    expect(html).toContain("Kalanki, Kathmandu");
+    expect(html).not.toContain("<form");
+  });
+  it("says fully paid in English when nothing is left", () => {
+    const html = renderJobPage({ ...delivered, job: { ...delivered.job, paid_paisa: 135000, balance_paisa: 0 } }, "en", null, now);
+    expect(html).toContain("Receipt no. R-7");
+    expect(html).toContain("13 Mangsir 2083");
+    expect(html).toContain("Fully paid ✓");
+    expect(html.toLowerCase()).not.toContain("invoice");
+  });
+  it("an open job is still an estimate", () => {
+    expect(renderJobPage(job(), "ne", null, now)).toContain("<h2>इस्टिमेट</h2>");
+  });
+});
