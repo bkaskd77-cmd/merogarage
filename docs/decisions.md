@@ -3,6 +3,7 @@ One line per decision: date, decision, why. Newest first.
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-11-29 | **Design direction A "Workshop Green"** chosen from three mockups (calm, white cards, green brand, Mukta font, bottom tab bar with Jobs/Vehicles/Udharo/Settings). Applied in 4 reviewed steps D1–D4 (`docs/specs/design-a-workshop-green.md`) before Steps 5–6. | Owner's choice; the first build was too basic |
 | 2026-11-29 | BS calendar table from medic/bikram-sambat (2075–2090), chosen because it matched the published calendar (nepalicalendar.rat32.com) on 14 month starts in 2081–2084 and today's date; another open-source table (sushiljic) failed those checks. Re-check each new year in Baisakh and extend before 2090. | Wrong BS dates on receipts would hurt trust |
 | 2026-11-29 | A payment can never exceed the job's current balance (advance only up to the current total). If a price is reduced after payment, the balance can go negative and the app shows "paid more than the total". Payments are never edited or deleted; owner/manager void with a reason. | Simple, auditable money records |
 | 2026-11-29 | Step 4: payments recorded by owner, manager, cashier; per-garage setting "Mechanics can record payments" (off by default, owner can switch on) for garages where mechanics collect money. Receipt = the same private link (no PDF); due reminders shared from the garage's phone; 2 reviewed parts. | Owner's choices; works for one-person and bigger garages |
