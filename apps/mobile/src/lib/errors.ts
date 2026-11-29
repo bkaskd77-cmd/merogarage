@@ -8,6 +8,9 @@ export function errorKey(err: unknown): string {
   if (msg.includes("attributes_invalid")) return "errors.vehicle.invalid";
   if (msg.includes("customers_org_phone_uq")) return "errors.phone_exists";
   if (msg.includes("assets_org_ident_uq")) return "errors.plate_exists";
+  for (const k of ["job_closed", "status_not_allowed", "approval_version_mismatch", "assignee_not_member"]) {
+    if (msg.includes(k)) return `errors.${k}`;
+  }
   if (e?.code === "42501" || msg.includes("forbidden") || msg.includes("permission denied")) return "errors.forbidden";
   if (e?.code === "P0002" || msg.includes("not_found")) return "errors.notFound";
   if (e?.status === 429 || msg.includes("rate limit") || msg.includes("too many")) return "errors.rate_limited";

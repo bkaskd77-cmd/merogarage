@@ -3,6 +3,8 @@ One line per decision: date, decision, why. Newest first.
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-11-29 | Job money and status rules live twice (TypeScript in `packages/core/src/jobs.ts`, SQL triggers) with matching tests. Totals, job numbers, estimate version and approval are set only by the database. Any total change = new estimate version, so an earlier approval shows "changed since approval". | Server never trusts the app; trust in the bill |
+| 2026-11-29 | Step 3 dates are shown relative ("आज १५:३०", "२ दिन अघि") so no AD date appears in the UI; the BS date converter is built with receipts (Step 4). | Rule 3 (BS in UI) without blocking Part A |
 | 2026-11-29 | Step 3: estimate link is shared by the garage from its own phone (Android share sheet: WhatsApp/Viber/SMS), no SMS provider needed; built in 3 reviewed parts (A job cards, B link page + approval, C photos); line prices suggested from the garage's past jobs; all staff may set prices (audited). | Owner's choices |
 | 2026-11-29 | Step 2 security rules read the user's garages **once per query** (`private.my_org_ids()` + `= any`) instead of a check per row. Search with 20,000 vehicles in one garage: ~650 ms → 21–44 ms; 200 vehicles: 1–5 ms. Same 36 security tests pass. Use this pattern for all new org tables. | Built for scale |
 | 2026-11-29 | `global_vehicles` has RLS on and **no policies** on purpose (apps can't read or write it; only server triggers do). The advisor's INFO note about it is expected. | Privacy: nothing shown across garages |

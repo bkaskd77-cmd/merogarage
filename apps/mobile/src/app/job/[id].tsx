@@ -1,0 +1,368 @@
+import {
+  can,
+  canMoveJob,
+  COMPLAINT_CHIPS,
+  formatNpr,
+  isOpenStatus,
+  JOB_STATUSES,
+  jobLineSchema,
+  LINE_KINDS,
+  nextStatus,
+  rupeesToPaisa,
+  type JobStatus,
+  type LineKind,
+} from "@garage/core";
+import { router, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { ActivityIndicator, Alert, Linking } from "react-native";
+import { errorKey } from "../../lib/errors";
+import { eveningIso, nationalPhone, plateText, relTime, uiLang } from "../../lib/format";
+import {
+  addLine,
+  approvalState,
+  approveInPerson,
+  deleteLine,
+  getJob,
+  getJobEvents,
+  getJobLines,
+  listStaff,
+  suggestLines,
+  updateJob,
+  updateLine,
+  type Job,
+  type JobEvent,
+  type JobLine,
+  type Staff,
+  type Suggestion,
+} from "../../lib/jobs";
+import { useGarage } from "../../state/session";
+import { Button, Choices, Field, Heading, Item, Note, Row, Screen } from "../../ui/kit";
+
+type Mode = { kind: "view" } | { kind: "line"; line: JobLine | null } | { kind: "details" } | { kind: "discount" };
+
+export default function JobCard() {
+  const { t, i18n } = useTranslation();
+  const lang = uiLang(i18n.language);
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const garage = useGarage();
+  const [job, setJob] = useState<Job | null | undefined>(undefined);
+  const [lines, setLines] = useState<JobLine[]>([]);
+  const [events, setEvents] = useState<JobEvent[]>([]);
+  const [staff, setStaff] = useState<Staff[]>([]);
+  const [mode, setMode] = useState<Mode>({ kind: "view" });
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const reload = useCallback(async () => {
+    try {
+      const [j, l, e] = await Promise.all([getJob(id), getJobLines(id), getJobEvents(id)]);
+      setJob(j);
+      setLines(l);
+      setEvents(e);
+    } catch (err) {
+      setError(t(errorKey(err)));
+      setJob((cur) => cur ?? null);
+    }
+  }, [id, t]);
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+  useEffect(() => {
+    if (garage) listStaff(garage.orgId).then(setStaff).catch(() => setStaff([]));
+  }, [garage]);
+
+  if (job === undefined) return <ActivityIndicator style={{ flex: 1 }} size="large" />;
+  if (job === null || !garage) {
+    return (
+      <Screen title={t("job.newTitle")}>
+        <Note tone="danger">{error ?? t("errors.notFound")}</Note>
+        <Button variant="link" title={t("common.cancel")} onPress={() => router.back()} />
+      </Screen>
+    );
+  }
+
+  const done = async () => {
+    setMode({ kind: "view" });
+    await reload();
+  };
+  if (mode.kind === "line") return <LineForm job={job} line={mode.line} position={lines.length} onDone={done} />;
+  if (mode.kind === "details") return <DetailsForm job={job} staff={staff} onDone={done} />;
+  if (mode.kind === "discount") return <DiscountForm job={job} onDone={done} />;
+
+  const open = isOpenStatus(job.status);
+  const role = garage.role;
+  const isBoss = can(role, "customer.archive"); // owner/manager
+  const approval = approvalState(job);
+  const next = nextStatus(job.status);
+  const mechanicName = (uid: string | null) => {
+    const s = staff.find((x) => x.user_id === uid);
+    return s ? s.display_name || t(`roles.${s.role}`) : null;
+  };
+
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+      await reload();
+    } catch (e) {
+      setError(t(errorKey(e)));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const move = (to: JobStatus) => run(() => updateJob(job.id, { status: to }));
+  const cancel = () =>
+    Alert.alert(t("job.cancelJob"), t("job.cancelConfirm"), [
+      { text: t("common.cancel"), style: "cancel" },
+      { text: t("common.yes"), style: "destructive", onPress: () => void move("cancelled") },
+    ]);
+
+  const statusOptions = JOB_STATUSES.filter((s) => s !== "cancelled" && (s === job.status || canMoveJob(job.status, s, role))).map((s) => ({
+    value: s,
+    label: t(`job.statuses.${s}`),
+  }));
+
+  return (
+    <Screen title={`#${job.number} · ${job.asset ? plateText(job.asset.identifier_key, lang) : ""}`}>
+      {job.customer ? (
+        <Item
+          title={job.customer.name}
+          subtitle={`${nationalPhone(job.customer.phone)} · ${t("customer.call")}`}
+          onPress={() => void Linking.openURL(`tel:${job.customer!.phone}`)}
+        />
+      ) : null}
+      <Note>{job.complaint}</Note>
+      {job.odometer_km != null ? <Note>{`${t("job.odometer")}: ${job.odometer_km}`}</Note> : null}
+      {job.promised_at ? <Note>{t("job.promisedAt", { when: relTime(job.promised_at, t, lang) })}</Note> : null}
+      {job.assigned_to && mechanicName(job.assigned_to) ? <Note>{t("job.assigned", { name: mechanicName(job.assigned_to) })}</Note> : null}
+      {job.notes ? <Note>{job.notes}</Note> : null}
+      {error ? <Note tone="danger">{error}</Note> : null}
+
+      {open ? (
+        <>
+          <Choices label={t("job.status")} options={statusOptions} value={job.status} onChange={(s) => s !== job.status && void move(s)} />
+          {next ? <Button title={t("job.moveTo", { status: t(`job.statuses.${next}`) })} onPress={() => void move(next)} busy={busy} /> : null}
+        </>
+      ) : (
+        <>
+          <Note tone="danger">{`${t(`job.statuses.${job.status}`)} · ${t("job.closed")}`}</Note>
+          {canMoveJob(job.status, "ready", role) ? <Button variant="link" title={t("job.reopen")} onPress={() => void move("ready")} /> : null}
+        </>
+      )}
+
+      <Heading>{t("job.lines")}</Heading>
+      {lines.length === 0 ? <Note>{t("job.noLines")}</Note> : null}
+      {lines.map((l) => (
+        <Item
+          key={l.id}
+          title={l.description}
+          subtitle={`${t(`job.kinds.${l.kind}`)} · ${l.qty} × ${formatNpr(l.unit_price_paisa, lang)} = ${formatNpr(l.line_total_paisa, lang)}`}
+          onPress={open ? () => setMode({ kind: "line", line: l }) : undefined}
+        />
+      ))}
+      {open ? <Button variant="link" title={t("job.addLine")} onPress={() => setMode({ kind: "line", line: null })} /> : null}
+
+      <Row label={t("job.subtotal")} value={formatNpr(job.subtotal_paisa, lang)} />
+      {job.discount_paisa > 0 || open ? (
+        <Row label={t("job.discount")} value={`- ${formatNpr(job.discount_paisa, lang)}`} />
+      ) : null}
+      <Row label={t("job.total")} value={formatNpr(job.total_paisa, lang)} strong />
+      {open && job.subtotal_paisa > 0 ? <Button variant="link" title={t("job.discount")} onPress={() => setMode({ kind: "discount" })} /> : null}
+
+      <Note tone={approval === "changed" ? "danger" : "muted"}>
+        {approval === "none"
+          ? t("job.approvalNone")
+          : approval === "approved"
+            ? t("job.approvalApproved", { method: t(`job.methods.${job.approval_method ?? "in_person"}`) })
+            : t("job.approvalChanged")}
+      </Note>
+      {open && approval !== "approved" && job.total_paisa > 0 ? (
+        <Button variant="link" title={t("job.approveInPerson")} onPress={() => void run(() => approveInPerson(job.id, job.estimate_version))} />
+      ) : null}
+
+      {open ? <Button variant="link" title={t("job.editDetails")} onPress={() => setMode({ kind: "details" })} /> : null}
+
+      <Heading>{t("job.history")}</Heading>
+      {events.map((e) => (
+        <Note key={e.id}>
+          {`${relTime(e.at, t, lang)} · ${
+            e.kind === "status" && e.status
+              ? t(`job.statuses.${e.status}`)
+              : t("job.approvedEvent", { method: t(`job.methods.${e.detail?.method === "link" ? "link" : "in_person"}`) })
+          }`}
+        </Note>
+      ))}
+
+      {open && isBoss ? <Button variant="link" title={t("job.cancelJob")} onPress={cancel} /> : null}
+    </Screen>
+  );
+}
+
+/** Add or edit one line. Typing shows this garage's past items with their last price. */
+function LineForm({ job, line, position, onDone }: { job: Job; line: JobLine | null; position: number; onDone: () => void }) {
+  const { t, i18n } = useTranslation();
+  const lang = uiLang(i18n.language);
+  const [kind, setKind] = useState<LineKind>(line?.kind ?? "part");
+  const [description, setDescription] = useState(line?.description ?? "");
+  const [qty, setQty] = useState(line ? String(line.qty) : "1");
+  const [price, setPrice] = useState(line ? String(line.unit_price_paisa / 100) : "");
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (line) return; // no suggestions while editing an existing line
+    const h = setTimeout(() => {
+      suggestLines(job.org_id, description.trim())
+        .then((s) => setSuggestions(s.filter((x) => x.description.toLowerCase() !== description.trim().toLowerCase())))
+        .catch(() => setSuggestions([]));
+    }, 250);
+    return () => clearTimeout(h);
+  }, [description, job.org_id, line]);
+
+  async function save() {
+    const parsed = jobLineSchema.safeParse({ kind, description, qty, unitPrice: price });
+    if (!parsed.success) {
+      setError(t(`errors.${parsed.error.issues[0]?.message ?? "generic"}`));
+      return;
+    }
+    setBusy(true);
+    try {
+      if (line) await updateLine(line.id, parsed.data);
+      else await addLine(job.id, job.org_id, parsed.data, position);
+      onDone();
+    } catch (e) {
+      setError(t(errorKey(e)));
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    if (!line) return;
+    setBusy(true);
+    try {
+      await deleteLine(line.id);
+      onDone();
+    } catch (e) {
+      setError(t(errorKey(e)));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Screen title={line ? t("common.edit") : t("job.addLine")}>
+      <Choices label={t("job.kind")} options={LINE_KINDS.map((k) => ({ value: k, label: t(`job.kinds.${k}`) }))} value={kind} onChange={setKind} />
+      <Field label={t("job.description")} value={description} onChangeText={setDescription} maxLength={120} autoFocus={!line} />
+      {suggestions.map((s) => (
+        <Item
+          key={s.description}
+          title={s.description}
+          subtitle={`${t(`job.kinds.${s.kind}`)} · ${formatNpr(s.unit_price_paisa, lang)}`}
+          onPress={() => {
+            setDescription(s.description);
+            setKind(s.kind);
+            setPrice(String(s.unit_price_paisa / 100));
+            setSuggestions([]);
+          }}
+        />
+      ))}
+      <Field label={t("job.qty")} value={qty} onChangeText={setQty} keyboardType="decimal-pad" maxLength={7} />
+      <Field label={t("job.price")} value={price} onChangeText={setPrice} keyboardType="decimal-pad" maxLength={12} />
+      {error ? <Note tone="danger">{error}</Note> : null}
+      <Button title={t("common.save")} onPress={save} busy={busy} />
+      {line ? <Button variant="link" title={t("job.deleteLine")} onPress={remove} /> : null}
+      <Button variant="link" title={t("common.cancel")} onPress={onDone} />
+    </Screen>
+  );
+}
+
+function DiscountForm({ job, onDone }: { job: Job; onDone: () => void }) {
+  const { t } = useTranslation();
+  const [value, setValue] = useState(job.discount_paisa ? String(job.discount_paisa / 100) : "");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function save() {
+    const paisa = value.trim() === "" ? 0 : rupeesToPaisa(value);
+    if (paisa === null) return setError(t("errors.line.price"));
+    setBusy(true);
+    try {
+      await updateJob(job.id, { discount_paisa: paisa });
+      onDone();
+    } catch (e) {
+      setError(t(errorKey(e)));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Screen title={t("job.discount")}>
+      <Field label={t("job.discount")} value={value} onChangeText={setValue} keyboardType="decimal-pad" maxLength={12} autoFocus />
+      {error ? <Note tone="danger">{error}</Note> : null}
+      <Button title={t("common.save")} onPress={save} busy={busy} />
+      <Button variant="link" title={t("common.cancel")} onPress={onDone} />
+    </Screen>
+  );
+}
+
+function DetailsForm({ job, staff, onDone }: { job: Job; staff: Staff[]; onDone: () => void }) {
+  const { t } = useTranslation();
+  const [complaint, setComplaint] = useState(job.complaint);
+  const [odometer, setOdometer] = useState(job.odometer_km != null ? String(job.odometer_km) : "");
+  const [notes, setNotes] = useState(job.notes ?? "");
+  const [promised, setPromised] = useState<"keep" | "none" | "today" | "tomorrow">("keep");
+  const [mechanic, setMechanic] = useState<string>(job.assigned_to ?? "none");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function save() {
+    if (!complaint.trim()) return setError(t("errors.job.complaint"));
+    const km = odometer.trim() === "" ? null : Number(odometer.trim());
+    if (km !== null && (!Number.isInteger(km) || km < 0 || km > 2_000_000)) return setError(t("errors.job.odometer"));
+    setBusy(true);
+    try {
+      await updateJob(job.id, {
+        complaint: complaint.trim(),
+        odometer_km: km,
+        notes: notes.trim() || null,
+        assigned_to: mechanic === "none" ? null : mechanic,
+        ...(promised === "keep" ? {} : { promised_at: promised === "none" ? null : eveningIso(promised === "today" ? 0 : 1) }),
+      });
+      onDone();
+    } catch (e) {
+      setError(t(errorKey(e)));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Screen title={t("job.editDetails")}>
+      <Field label={t("job.complaint")} value={complaint} onChangeText={setComplaint} maxLength={500} multiline />
+      <Note>{COMPLAINT_CHIPS.map((c) => t(`job.complaints.${c}`)).join(" · ")}</Note>
+      <Field label={t("job.odometer")} value={odometer} onChangeText={setOdometer} keyboardType="number-pad" maxLength={7} />
+      <Choices
+        label={t("job.promised")}
+        options={[
+          ...(job.promised_at ? [{ value: "keep" as const, label: "✓" }] : []),
+          ...(["none", "today", "tomorrow"] as const).map((p) => ({ value: p, label: t(`job.promisedOptions.${p}`) })),
+        ]}
+        value={promised}
+        onChange={setPromised}
+      />
+      {staff.length > 1 ? (
+        <Choices
+          label={t("job.mechanic")}
+          options={[{ value: "none", label: t("job.nobody") }, ...staff.map((s) => ({ value: s.user_id, label: s.display_name || t(`roles.${s.role}`) }))]}
+          value={mechanic}
+          onChange={setMechanic}
+        />
+      ) : null}
+      <Field label={t("common.notes")} value={notes} onChangeText={setNotes} maxLength={1000} multiline />
+      {error ? <Note tone="danger">{error}</Note> : null}
+      <Button title={t("common.save")} onPress={save} busy={busy} />
+      <Button variant="link" title={t("common.cancel")} onPress={onDone} />
+    </Screen>
+  );
+}

@@ -59,6 +59,51 @@ export function Choices<T extends string>({ label, options, value, onChange }: {
   );
 }
 
+/** Several choice pills that can be on at the same time. */
+export function MultiChoices<T extends string>({ label, options, values, onToggle }: { label: string; options: ReadonlyArray<{ value: T; label: string }>; values: readonly T[]; onToggle: (v: T) => void }) {
+  return (
+    <View style={s.field}>
+      <Text style={s.label}>{label}</Text>
+      <View style={s.chips}>
+        {options.map((o) => {
+          const on = values.includes(o.value);
+          return (
+            <Pressable key={o.value} onPress={() => onToggle(o.value)} accessibilityRole="checkbox" accessibilityState={{ checked: on }} style={[s.chip, on && s.chipOn]}>
+              <Text style={[s.chipText, on && s.chipTextOn]}>{o.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+/** Two big tabs at the top of a screen. */
+export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: ReadonlyArray<{ value: T; label: string }>; value: T; onChange: (v: T) => void }) {
+  return (
+    <View style={s.tabs} accessibilityRole="tablist">
+      {tabs.map((tb) => {
+        const on = tb.value === value;
+        return (
+          <Pressable key={tb.value} onPress={() => onChange(tb.value)} accessibilityRole="tab" accessibilityState={{ selected: on }} style={[s.tab, on && s.tabOn]}>
+            <Text style={[s.tabText, on && s.tabTextOn]}>{tb.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** A label on the left, a value on the right (totals). */
+export function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <View style={s.row}>
+      <Text style={[s.rowText, strong && s.rowStrong]}>{label}</Text>
+      <Text style={[s.rowText, strong && s.rowStrong]}>{value}</Text>
+    </View>
+  );
+}
+
 export function Check({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
   return (
     <Pressable onPress={() => onChange(!value)} accessibilityRole="checkbox" accessibilityState={{ checked: value }} style={s.check}>
@@ -114,5 +159,13 @@ const s = StyleSheet.create({
   item: { borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 14, gap: 4, minHeight: 56 },
   itemTitle: { fontSize: 18, fontWeight: "700", color: colors.text },
   itemSub: { fontSize: 15, color: colors.muted },
+  tabs: { flexDirection: "row", borderWidth: 1.5, borderColor: colors.primary, borderRadius: 12, overflow: "hidden" },
+  tab: { flex: 1, paddingVertical: 12, alignItems: "center", minHeight: 48, justifyContent: "center" },
+  tabOn: { backgroundColor: colors.primary },
+  tabText: { fontSize: 17, fontWeight: "600", color: colors.primary },
+  tabTextOn: { color: "#fff" },
+  row: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 4 },
+  rowText: { fontSize: 16, color: colors.text },
+  rowStrong: { fontSize: 19, fontWeight: "700" },
   heading: { fontSize: 18, fontWeight: "700", color: colors.text, marginTop: 8 },
 });

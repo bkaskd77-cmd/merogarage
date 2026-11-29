@@ -1,6 +1,6 @@
 # Step 3 spec: Job cards + estimate approval link
 
-Owner: Claude (PM/architect) · Reviewer/approver: you · Status: **Draft for review** · 29 Nov 2026
+Owner: Claude (PM/architect) · Reviewer/approver: you · Status: **Part A built, in review** (branch `step-3a-job-cards`) · 29 Nov 2026
 Owner decisions (29 Nov): garage shares the link from its own phone (Share button) · built in 3 reviewed parts · prices suggested from past jobs · all staff may set prices (audited).
 Pains solved: the vehicle owner doesn't trust the bill (no estimate) and keeps asking "is it ready?"; the garage has no record of what was done (see `mvp.md`).
 
@@ -61,7 +61,7 @@ Pains solved: the vehicle owner doesn't trust the bill (no estimate) and keeps a
 Payments, receipt, udharo (Step 4) · automatic SMS (Step 5, SMS channel still open) · PDF documents · stock/inventory · offline mode (Step 6).
 
 ## 9. Build parts (each reviewed before the next)
-- **Part A:** jobs, lines, status, events, Jobs tab, job card, price suggestions, money tests, security tests.
+- **Part A:** jobs, lines, status, events, Jobs tab, job card, price suggestions, money tests, security tests. **Built:** 47 unit tests (money, status rules, schemas) + 41 database tests pass on dev; no new advisor warnings. Dates in the job card are shown as relative ("Today 15:30", "2 days ago"); BS calendar dates arrive with receipts (Step 4).
 - **Part B:** link tokens, the public read/approve functions, the Vercel link page (`apps/web`), Share button, approval badges.
 - **Part C:** photos (private bucket, compression, signed links).
 

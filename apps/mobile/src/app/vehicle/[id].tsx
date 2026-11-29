@@ -1,5 +1,6 @@
 import {
   can,
+  formatNpr,
   FUELS,
   isRecognizedPlate,
   nepalMobileSchema,
@@ -9,12 +10,13 @@ import {
   type Fuel,
   type VehicleKind,
 } from "@garage/core";
-import { router, useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Alert, Linking } from "react-native";
 import { errorKey } from "../../lib/errors";
-import { nationalPhone, plateText, uiLang, vehicleLine } from "../../lib/format";
+import { nationalPhone, plateText, relTime, uiLang, vehicleLine } from "../../lib/format";
+import { listVehicleJobs, type VehicleJobRow } from "../../lib/jobs";
 import { archiveVehicle, changeOwner, getVehicle, updateVehicle, type Vehicle } from "../../lib/vehicles";
 import { useGarage } from "../../state/session";
 import { Button, Choices, Field, Heading, Item, Note, Screen } from "../../ui/kit";
@@ -29,18 +31,24 @@ export default function VehiclePage() {
   const [v, setV] = useState<Vehicle | null | undefined>(undefined);
   const [mode, setMode] = useState<Mode>("view");
   const [error, setError] = useState<string | null>(null);
+  const [jobs, setJobs] = useState<VehicleJobRow[]>([]);
 
   const reload = useCallback(async () => {
     try {
-      setV(await getVehicle(id));
+      const [vehicle, history] = await Promise.all([getVehicle(id), listVehicleJobs(id)]);
+      setJobs(history);
+      setV(vehicle);
     } catch (e) {
       setError(t(errorKey(e)));
       setV(null);
     }
   }, [id, t]);
-  useEffect(() => {
-    void reload();
-  }, [reload]);
+  // Reload when coming back (e.g. after opening a new job for this vehicle).
+  useFocusEffect(
+    useCallback(() => {
+      void reload();
+    }, [reload]),
+  );
 
   if (v === undefined) return <ActivityIndicator style={{ flex: 1 }} size="large" />;
   if (v === null) {
@@ -92,10 +100,29 @@ export default function VehiclePage() {
           <Button title={t("customer.call")} onPress={() => void Linking.openURL(`tel:${v.customer!.phone}`)} />
         </>
       ) : null}
+      {v.customer ? (
+        <Button
+          title={t("job.newJob")}
+          onPress={() =>
+            router.push({
+              pathname: "/job/new",
+              params: { assetId: v.id, customerId: v.customer!.id, plateKey: v.identifier_key, customerName: v.customer!.name },
+            })
+          }
+        />
+      ) : null}
       <Button variant="link" title={t("common.edit")} onPress={() => setMode("edit")} />
       <Button variant="link" title={t("vehicle.changeOwner")} onPress={() => setMode("owner")} />
       <Heading>{t("vehicle.history")}</Heading>
-      <Note>{t("vehicle.noJobs")}</Note>
+      {jobs.length === 0 ? <Note>{t("vehicle.noJobs")}</Note> : null}
+      {jobs.map((j) => (
+        <Item
+          key={j.id}
+          title={`#${j.number} · ${t(`job.statuses.${j.status}`)}`}
+          subtitle={[relTime(j.created_at, t, lang), j.complaint, j.total_paisa > 0 ? formatNpr(j.total_paisa, lang) : ""].filter(Boolean).join(" · ")}
+          onPress={() => router.push({ pathname: "/job/[id]", params: { id: j.id } })}
+        />
+      ))}
       {canArchive ? <Button variant="link" title={t("vehicle.archive")} onPress={archive} /> : null}
     </Screen>
   );
