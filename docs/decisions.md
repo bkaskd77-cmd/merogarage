@@ -3,6 +3,7 @@ One line per decision: date, decision, why. Newest first.
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-11-29 | Step 2: new vehicle needs **plate + phone + name**; SMS reminder consent asked at add (off by default, who/when stored); each vehicle silently linked to `global_vehicles` by plate (no personal data, nothing shown across garages until consent-based history). | Owner's choices |
 | 2026-11-29 | **SMS channel is an open major decision**: whether to use bulk SMS at all and, if yes, which provider. Decide before Step 5 (reminders) and before real logins in the pilot. **Not Twilio for production** (too expensive); Twilio is acceptable for testing only. Code stays behind our own `messaging` interface. | Owner's decision; cost and reach decide it |
 | 2026-11-29 | Dev login = fixed **test phone numbers** (no SMS sent) + a Postgres Send-SMS hook `private.dev_block_sms` that refuses every other number. Prod gets the real SMS provider and neither of these. Hosted auth settings live in the dashboard for now (steps in `docs/setup-accounts.md`). | No cost, no real people in dev (rule 11) |
 | 2026-11-29 | Supabase dev project is `merogarage` (Seoul, ap-northeast-2), used as **dev**. Create **prod in Mumbai** before the pilot (lower latency from Nepal). | Region can't be changed after creation |
