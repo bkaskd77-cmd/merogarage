@@ -20,18 +20,20 @@ type ScreenProps = {
   right?: ReactNode;
   /** Floating action button, kept above the content. */
   fab?: ReactNode;
+  /** What the back arrow does instead of leaving the screen (e.g. close a form inside the screen). */
+  onBack?: () => void;
   children: ReactNode;
 };
 
-export function Screen({ title, subtitle, back, right, fab, children }: ScreenProps) {
+export function Screen({ title, subtitle, back, right, fab, onBack, children }: ScreenProps) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const canBack = back ?? router.canGoBack();
+  const canBack = !!onBack || (back ?? router.canGoBack());
   return (
     <SafeAreaView edges={["top", "left", "right"]} style={s.safe}>
       {title ? (
         <View style={s.bar}>
-          {canBack ? <IconButton icon="back" label={t("common.back")} onPress={() => router.back()} plain /> : null}
+          {canBack ? <IconButton icon="back" label={t("common.back")} onPress={onBack ?? (() => router.back())} plain /> : null}
           <View style={s.barText}>
             {subtitle ? <Text style={s.barSub}>{subtitle}</Text> : null}
             <Text style={s.barTitle} numberOfLines={1} accessibilityRole="header">
@@ -106,6 +108,55 @@ export function Button({ title, onPress, busy, variant = "primary" }: { title: s
 /** White rounded box that groups related content. */
 export function Card({ children }: { children: ReactNode }) {
   return <View style={s.card}>{children}</View>;
+}
+
+/** Card title with an optional small action on the right ("+ थप्नुहोस्"). */
+export function CardHeader({ title, action }: { title: string; action?: { label: string; onPress: () => void } }) {
+  return (
+    <View style={s.cardHeader}>
+      <Text style={s.cardTitle} accessibilityRole="header">
+        {title}
+      </Text>
+      {action ? (
+        <Pressable onPress={action.onPress} accessibilityRole="button" hitSlop={8} style={({ pressed }) => [s.cardAction, pressed && s.pressed]}>
+          <Text style={s.linkText}>{action.label}</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+/** One line of work or parts: description, small detail, amount on the right. */
+export function LineRow({ title, subtitle, amount, onPress }: { title: string; subtitle?: string; amount: string; onPress?: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole={onPress ? "button" : undefined} style={({ pressed }) => [s.lineRow, pressed && onPress && s.pressed]}>
+      <View style={{ flex: 1 }}>
+        <Text style={s.lineTitle}>{title}</Text>
+        {subtitle ? <Text style={s.lineSub}>{subtitle}</Text> : null}
+      </View>
+      <Text style={s.lineAmount}>{amount}</Text>
+    </Pressable>
+  );
+}
+
+export type StepState = "done" | "current" | "todo";
+
+/** Progress of a job: done steps ticked, the current one ringed. */
+export function Stepper({ steps }: { steps: ReadonlyArray<{ label: string; state: StepState }> }) {
+  return (
+    <View style={s.stepper}>
+      {steps.map((st) => (
+        <View key={st.label} style={s.step} accessibilityLabel={`${st.label}${st.state === "done" ? " ✓" : ""}`}>
+          <View style={[s.stepDot, st.state === "done" && s.stepDone, st.state === "current" && s.stepCurrent]}>
+            {st.state === "done" ? <Icon name="check" color={colors.white} size={16} strokeWidth={3} /> : null}
+          </View>
+          <Text style={[s.stepLabel, st.state === "done" && s.stepLabelDone, st.state === "current" && s.stepLabelCurrent]} numberOfLines={1}>
+            {st.label}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
 }
 
 export type PillTone = "ok" | "warn" | "info" | "muted" | "danger" | "brand";
@@ -229,6 +280,11 @@ export function Item({ title, subtitle, right, pill, onPress }: { title: string;
   );
 }
 
+/** Normal readable text (16 px), e.g. the customer's complaint. */
+export function Body({ children }: { children: ReactNode }) {
+  return <Text style={s.body}>{children}</Text>;
+}
+
 export function Heading({ children }: { children: ReactNode }) {
   return (
     <Text style={s.heading} accessibilityRole="header">
@@ -271,6 +327,21 @@ const s = StyleSheet.create({
   link: { paddingVertical: 10, alignItems: "center", minHeight: 44, justifyContent: "center" },
   linkText: { fontFamily: fonts.semibold, fontSize: 16, color: theme.primary },
   card: { backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: radius.card, padding: 14, gap: 8 },
+  cardHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 32 },
+  cardTitle: { fontFamily: fonts.bold, fontSize: 17, color: theme.text },
+  cardAction: { minHeight: 44, justifyContent: "center", paddingLeft: 12 },
+  lineRow: { flexDirection: "row", alignItems: "flex-start", gap: 12, paddingVertical: 8, borderTopWidth: 1, borderTopColor: theme.line },
+  lineTitle: { fontFamily: fonts.regular, fontSize: 16, color: theme.text },
+  lineSub: { fontFamily: fonts.regular, fontSize: 13, color: theme.muted },
+  lineAmount: { fontFamily: fonts.bold, fontSize: 16, color: theme.text },
+  stepper: { flexDirection: "row" },
+  step: { flex: 1, alignItems: "center", gap: 4 },
+  stepDot: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: "#C5D0CA", backgroundColor: theme.card, alignItems: "center", justifyContent: "center" },
+  stepDone: { backgroundColor: theme.primary, borderColor: theme.primary },
+  stepCurrent: { borderWidth: 4, borderColor: theme.primary },
+  stepLabel: { fontFamily: fonts.regular, fontSize: 13, color: theme.muted },
+  stepLabelDone: { fontFamily: fonts.semibold, color: theme.primary },
+  stepLabelCurrent: { fontFamily: fonts.bold, color: theme.text },
   pill: { alignSelf: "flex-start", borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 2 },
   pillText: { fontFamily: fonts.semibold, fontSize: 13 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
@@ -298,6 +369,7 @@ const s = StyleSheet.create({
   itemPill: { marginTop: 4 },
   heading: { fontFamily: fonts.bold, fontSize: 17, color: theme.text, marginTop: 8 },
   note: { fontFamily: fonts.regular, fontSize: 15, color: theme.muted, lineHeight: 22 },
+  body: { fontFamily: fonts.regular, fontSize: 16, color: theme.text, lineHeight: 23 },
   noteBox: { borderRadius: radius.button, paddingHorizontal: 12, paddingVertical: 10 },
   noteBoxText: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 21 },
 });

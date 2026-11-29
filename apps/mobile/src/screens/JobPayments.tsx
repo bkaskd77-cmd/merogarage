@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { errorKey } from "../lib/errors";
 import { bsDate, relTime, uiLang } from "../lib/format";
 import { getMechanicsTakePayments, listJobPayments, recordPayment, voidPayment, type Payment } from "../lib/payments";
-import { Button, Choices, Field, Heading, Item, Note, Row } from "../ui/kit";
+import { Button, Card, CardHeader, Choices, Field, LineRow, Note, Row } from "../ui/kit";
 
 type JobMoney = { id: string; org_id: string; status: string; total_paisa: number; paid_paisa: number; balance_paisa: number };
 
@@ -73,8 +73,11 @@ export function JobPayments({ job, role, onChanged }: { job: JobMoney; role: Rol
     void run(() => voidPayment(p.id, parsed.data.reason));
   };
 
+  if (job.total_paisa <= 0 && payments.length === 0) return null;
+
   return (
-    <>
+    <Card>
+      <CardHeader title={t("job.payments")} />
       <Row label={t("job.paid")} value={formatNpr(job.paid_paisa, lang)} />
       <Row label={t("job.balance")} value={formatNpr(Math.max(job.balance_paisa, 0), lang)} strong />
       {job.balance_paisa < 0 ? <Note tone="danger">{t("job.overpaid", { amount: formatNpr(-job.balance_paisa, lang) })}</Note> : null}
@@ -95,18 +98,18 @@ export function JobPayments({ job, role, onChanged }: { job: JobMoney; role: Rol
           <Button variant="link" title={t("common.cancel")} onPress={() => setForm("none")} />
         </>
       ) : mayRecord ? (
-        <Button title={t("job.recordPayment")} onPress={openPay} />
+        <Button variant="outline" title={t("job.recordPayment")} onPress={openPay} />
       ) : null}
 
-      {payments.length > 0 ? <Heading>{t("job.payments")}</Heading> : null}
       {payments.map((p) => {
         const when = Date.now() - Date.parse(p.received_at) < 2 * 86_400_000 ? relTime(p.received_at, t, lang) : bsDate(p.received_at, lang);
         const voiding = typeof form === "object" && form.voiding.id === p.id;
         return (
-          <Item
+          <LineRow
             key={p.id}
-            title={`${p.voided_at ? "✗ " : ""}${formatNpr(p.amount_paisa, lang)} · ${t(`job.methods_pay.${p.method}`)}`}
+            title={`${p.voided_at ? "✗ " : ""}${t(`job.methods_pay.${p.method}`)}`}
             subtitle={[when, p.note, p.voided_at ? t("job.voided", { reason: p.void_reason ?? "" }) : ""].filter(Boolean).join(" · ")}
+            amount={formatNpr(p.amount_paisa, lang)}
             onPress={mayVoid && !p.voided_at && !voiding ? () => (setReason(""), setError(null), setForm({ voiding: p })) : undefined}
           />
         );
@@ -120,6 +123,6 @@ export function JobPayments({ job, role, onChanged }: { job: JobMoney; role: Rol
         </>
       ) : null}
       {form === "none" && error ? <Note tone="danger">{error}</Note> : null}
-    </>
+    </Card>
   );
 }

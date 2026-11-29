@@ -1,22 +1,24 @@
-import { formatNpr, OPEN_STATUSES } from "@garage/core";
+import { formatNpr, OPEN_STATUSES, toNepaliDigits, type JobStatus } from "@garage/core";
 import { router, useFocusEffect } from "expo-router";
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { errorKey } from "../lib/errors";
 import { plateText, relTime, uiLang } from "../lib/format";
 import { approvalState, callPending, listOpenJobs, type JobListRow } from "../lib/jobs";
 import { duesTotal } from "../lib/payments";
 import type { Membership } from "../state/session";
-import { Button, Heading, Item, Note } from "../ui/kit";
+import { Item, Note, Pill, type PillTone } from "../ui/kit";
+import { colors, fonts, radius } from "../ui/theme";
 
-/** Step 3: open jobs grouped by status, newest first. */
+/** Open jobs grouped by status (newest first), with the udharo banner on top. */
 export function JobsTab({ garage }: { garage: Membership }) {
   const { t, i18n } = useTranslation();
   const lang = uiLang(i18n.language);
   const [rows, setRows] = useState<JobListRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dues, setDues] = useState<{ customers: number; due_paisa: number } | null>(null);
+  const num = (n: number) => (lang === "ne" ? toNepaliDigits(String(n)) : String(n));
 
   useFocusEffect(
     useCallback(() => {
@@ -40,54 +42,68 @@ export function JobsTab({ garage }: { garage: Membership }) {
   return (
     <>
       {dues && dues.due_paisa > 0 ? (
-        <Button
-          variant="link"
-          title={t("dues.button", { amount: formatNpr(dues.due_paisa, lang), n: dues.customers })}
-          onPress={() => router.push("/dues")}
-        />
+        <Pressable onPress={() => router.navigate("/dues")} accessibilityRole="button" style={({ pressed }) => [s.due, pressed && { opacity: 0.8 }]}>
+          <View>
+            <Text style={s.dueLabel}>{t("dues.banner", { n: num(dues.customers) })}</Text>
+            <Text style={s.dueAmount}>{formatNpr(dues.due_paisa, lang)}</Text>
+          </View>
+          <Text style={s.dueLink}>{t("dues.see")}</Text>
+        </Pressable>
       ) : null}
       {error ? <Note tone="danger">{error}</Note> : null}
-      {rows === null && !error ? <ActivityIndicator /> : null}
+      {rows === null && !error ? <ActivityIndicator color={colors.primary} /> : null}
       {rows && rows.length === 0 ? <Note>{t("job.noOpenJobs")}</Note> : null}
       {OPEN_STATUSES.map((status) => {
         const group = (rows ?? []).filter((r) => r.status === status);
         if (group.length === 0) return null;
         return (
-          <GroupBlock key={status} title={`${t(`job.statuses.${status}`)} (${group.length})`}>
-            {group.map((r) => {
-              const approval = approvalState(r);
-              const lines = [
-                `${r.customer?.name ?? ""} · ${r.complaint}`,
-                [
-                  r.total_paisa > 0 ? formatNpr(r.total_paisa, lang) : "",
-                  approval === "approved" ? "✓" : approval === "changed" ? "!" : "",
-                  callPending(r) ? "☎" : "",
+          <View key={status} style={s.group}>
+            <Pill label={`${t(`job.statuses.${status}`)} · ${num(group.length)}`} tone={GROUP_TONE[status]} />
+            {group.map((r) => (
+              <Item
+                key={r.id}
+                title={r.asset ? plateText(r.asset.identifier_key, lang) : `#${num(r.number)}`}
+                right={r.total_paisa > 0 ? formatNpr(r.total_paisa, lang) : undefined}
+                subtitle={[
+                  `#${num(r.number)} · ${r.customer?.name ?? ""} · ${r.complaint}`,
                   r.promised_at ? t("job.promisedAt", { when: relTime(r.promised_at, t, lang) }) : "",
                 ]
                   .filter(Boolean)
-                  .join(" · "),
-              ].filter(Boolean);
-              return (
-                <Item
-                  key={r.id}
-                  title={`#${r.number} · ${r.asset ? plateText(r.asset.identifier_key, lang) : ""}`}
-                  subtitle={lines.join("\n")}
-                  onPress={() => router.push({ pathname: "/job/[id]", params: { id: r.id } })}
-                />
-              );
-            })}
-          </GroupBlock>
+                  .join("\n")}
+                pill={jobPill(r, t)}
+                onPress={() => router.push({ pathname: "/job/[id]", params: { id: r.id } })}
+              />
+            ))}
+          </View>
         );
       })}
     </>
   );
 }
 
-function GroupBlock({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <>
-      <Heading>{title}</Heading>
-      {children}
-    </>
-  );
+const GROUP_TONE: Record<JobStatus, PillTone> = {
+  received: "muted",
+  working: "brand",
+  waiting_parts: "warn",
+  ready: "info",
+  delivered: "ok",
+  cancelled: "danger",
+};
+
+/** The one thing the garage should notice about this job right now. */
+function jobPill(r: JobListRow, t: (k: string) => string): { label: string; tone: PillTone } {
+  if (callPending(r)) return { label: t("job.pillCall"), tone: "danger" };
+  const a = approvalState(r);
+  if (a === "approved") return { label: t("job.pillApproved"), tone: "ok" };
+  if (a === "changed") return { label: t("job.pillChanged"), tone: "danger" };
+  if (r.total_paisa > 0) return { label: t("job.pillWaiting"), tone: "warn" };
+  return { label: t("job.pillNoEstimate"), tone: "muted" };
 }
+
+const s = StyleSheet.create({
+  due: { backgroundColor: colors.warnBg, borderRadius: radius.card, paddingHorizontal: 14, paddingVertical: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  dueLabel: { fontFamily: fonts.regular, fontSize: 13, color: colors.warn },
+  dueAmount: { fontFamily: fonts.bold, fontSize: 20, color: colors.warn },
+  dueLink: { fontFamily: fonts.semibold, fontSize: 15, color: colors.warn },
+  group: { gap: 10, marginTop: 4 },
+});

@@ -9,6 +9,7 @@ import {
   LINE_KINDS,
   nextStatus,
   rupeesToPaisa,
+  toNepaliDigits,
   type JobStatus,
   type LineKind,
 } from "@garage/core";
@@ -18,7 +19,7 @@ import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Alert, Linking, Share } from "react-native";
 import { estimateLink, linkPageReady } from "../../lib/config";
 import { errorKey } from "../../lib/errors";
-import { bsDate, eveningIso, nationalPhone, plateText, relTime, uiLang } from "../../lib/format";
+import { bsDate, eveningIso, nationalPhone, plateText, relTime, uiLang, vehicleLine } from "../../lib/format";
 import {
   addLine,
   approvalState,
@@ -44,7 +45,7 @@ import {
 import { JobPayments } from "../../screens/JobPayments";
 import { JobPhotos } from "../../screens/JobPhotos";
 import { useGarage } from "../../state/session";
-import { Button, Choices, Field, Heading, Item, Note, Row, Screen } from "../../ui/kit";
+import { Body, Button, Card, CardHeader, Choices, Field, IconButton, Item, LineRow, Note, Pill, Row, Screen, Stepper, type StepState } from "../../ui/kit";
 
 type Mode = { kind: "view" } | { kind: "line"; line: JobLine | null } | { kind: "details" } | { kind: "discount" };
 
@@ -61,6 +62,7 @@ export default function JobCard() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
+  const [showStatus, setShowStatus] = useState(false);
 
   const reload = useCallback(async () => {
     try {
@@ -150,55 +152,69 @@ export default function JobCard() {
     label: t(`job.statuses.${s}`),
   }));
 
+  const num = (n: number) => (lang === "ne" ? toNepaliDigits(String(n)) : String(n));
+  const stage = STAGE[job.status];
+  const steps = STEPS.map((st, i) => ({
+    label: t(`job.statuses.${st}`),
+    state: (i < stage || (i === stage && job.status === "delivered") ? "done" : i === stage ? "current" : "todo") as StepState,
+  }));
+  const headerSub = [`#${num(job.number)}`, job.asset ? vehicleLine(job.asset.attributes, t) : "", job.customer?.name ?? ""].filter(Boolean).join(" · ");
+  const approvalTone = approval === "approved" ? "ok" : approval === "changed" ? "danger" : "warn";
+
   return (
-    <Screen title={`#${job.number} · ${job.asset ? plateText(job.asset.identifier_key, lang) : ""}`}>
-      {job.customer ? (
-        <Item
-          title={job.customer.name}
-          subtitle={`${nationalPhone(job.customer.phone)} · ${t("customer.call")}`}
-          onPress={() => void Linking.openURL(`tel:${job.customer!.phone}`)}
-        />
-      ) : null}
-      <Note>{job.complaint}</Note>
-      {job.odometer_km != null ? <Note>{`${t("job.odometer")}: ${job.odometer_km}`}</Note> : null}
-      {job.promised_at ? <Note>{t("job.promisedAt", { when: relTime(job.promised_at, t, lang) })}</Note> : null}
-      {job.assigned_to && mechanicName(job.assigned_to) ? <Note>{t("job.assigned", { name: mechanicName(job.assigned_to) })}</Note> : null}
-      {job.notes ? <Note>{job.notes}</Note> : null}
+    <Screen
+      title={job.asset ? plateText(job.asset.identifier_key, lang) : `#${num(job.number)}`}
+      subtitle={headerSub}
+      right={job.customer ? <IconButton icon="phone" label={`${t("customer.call")} ${nationalPhone(job.customer.phone)}`} onPress={() => void Linking.openURL(`tel:${job.customer!.phone}`)} /> : undefined}
+    >
       {error ? <Note tone="danger">{error}</Note> : null}
 
-      {open ? (
-        <>
-          <Choices label={t("job.status")} options={statusOptions} value={job.status} onChange={(s) => s !== job.status && void move(s)} />
-          {next ? <Button title={t("job.moveTo", { status: t(`job.statuses.${next}`) })} onPress={() => void move(next)} busy={busy} /> : null}
-        </>
-      ) : (
-        <>
-          <Note tone="danger">{`${t(`job.statuses.${job.status}`)} · ${t("job.closed")}`}</Note>
-          {canMoveJob(job.status, "ready", role) ? <Button variant="link" title={t("job.reopen")} onPress={() => void move("ready")} /> : null}
-        </>
-      )}
+      <Card>
+        {job.status === "cancelled" ? <Note tone="danger">{`${t("job.statuses.cancelled")} · ${t("job.closed")}`}</Note> : <Stepper steps={steps} />}
+        {job.status === "waiting_parts" ? <Pill label={t("job.statuses.waiting_parts")} tone="warn" /> : null}
+        {open && next ? <Button title={t("job.moveTo", { status: t(`job.statuses.${next}`) })} onPress={() => void move(next)} busy={busy} /> : null}
+        {open && showStatus ? (
+          <Choices label={t("job.status")} options={statusOptions} value={job.status} onChange={(st) => st !== job.status && void move(st)} />
+        ) : open ? (
+          <Button variant="link" title={t("job.changeStatus")} onPress={() => setShowStatus(true)} />
+        ) : null}
+        {!open && canMoveJob(job.status, "ready", role) ? <Button variant="link" title={t("job.reopen")} onPress={() => void move("ready")} /> : null}
+      </Card>
 
-      <Heading>{t("job.lines")}</Heading>
-      {lines.length === 0 ? <Note>{t("job.noLines")}</Note> : null}
-      {lines.map((l) => (
-        <Item
-          key={l.id}
-          title={l.description}
-          subtitle={`${t(`job.kinds.${l.kind}`)} · ${l.qty} × ${formatNpr(l.unit_price_paisa, lang)} = ${formatNpr(l.line_total_paisa, lang)}`}
-          onPress={open ? () => setMode({ kind: "line", line: l }) : undefined}
-        />
-      ))}
-      {open ? <Button variant="link" title={t("job.addLine")} onPress={() => setMode({ kind: "line", line: null })} /> : null}
+      <Card>
+        <CardHeader title={t("job.details")} action={open ? { label: t("common.edit"), onPress: () => setMode({ kind: "details" }) } : undefined} />
+        <Body>{job.complaint}</Body>
+        {job.promised_at && open ? <Note>{t("job.promisedAt", { when: relTime(job.promised_at, t, lang) })}</Note> : null}
+        {job.odometer_km != null ? <Note>{`${t("job.odometer")}: ${num(job.odometer_km)}`}</Note> : null}
+        {job.assigned_to && mechanicName(job.assigned_to) ? <Note>{t("job.assigned", { name: mechanicName(job.assigned_to) })}</Note> : null}
+        {job.notes ? <Note>{job.notes}</Note> : null}
+      </Card>
 
-      <Row label={t("job.subtotal")} value={formatNpr(job.subtotal_paisa, lang)} />
-      {job.discount_paisa > 0 || open ? (
-        <Row label={t("job.discount")} value={`- ${formatNpr(job.discount_paisa, lang)}`} />
-      ) : null}
-      <Row label={t("job.total")} value={formatNpr(job.total_paisa, lang)} strong />
-      {open && job.subtotal_paisa > 0 ? <Button variant="link" title={t("job.discount")} onPress={() => setMode({ kind: "discount" })} /> : null}
+      <Card>
+        <CardHeader title={t("job.lines")} action={open ? { label: t("job.addShort"), onPress: () => setMode({ kind: "line", line: null }) } : undefined} />
+        {lines.length === 0 ? <Note>{t("job.noLines")}</Note> : null}
+        {lines.map((l) => (
+          <LineRow
+            key={l.id}
+            title={l.description}
+            subtitle={`${t(`job.kinds.${l.kind}`)} · ${lang === "ne" ? toNepaliDigits(String(l.qty)) : l.qty} × ${formatNpr(l.unit_price_paisa, lang)}`}
+            amount={formatNpr(l.line_total_paisa, lang)}
+            onPress={open ? () => setMode({ kind: "line", line: l }) : undefined}
+          />
+        ))}
+        {job.discount_paisa > 0 ? (
+          <>
+            <Row label={t("job.subtotal")} value={formatNpr(job.subtotal_paisa, lang)} />
+            <Row label={t("job.discount")} value={`- ${formatNpr(job.discount_paisa, lang)}`} />
+          </>
+        ) : null}
+        <Row label={t("job.total")} value={formatNpr(job.total_paisa, lang)} strong />
+        {open && job.subtotal_paisa > 0 ? <Button variant="link" title={t("job.discount")} onPress={() => setMode({ kind: "discount" })} /> : null}
+      </Card>
+
       <JobPayments job={job} role={role} onChanged={() => void reload()} />
 
-      <Note tone={approval === "changed" ? "danger" : "muted"}>
+      <Note tone={approvalTone}>
         {approval === "none"
           ? t("job.approvalNone")
           : approval === "approved"
@@ -206,9 +222,12 @@ export default function JobCard() {
             : t("job.approvalChanged")}
       </Note>
       {callPending(job) ? <Note tone="danger">{t("job.callRequested", { when: relTime(job.call_requested_at!, t, lang) })}</Note> : null}
-      {isReceipt && job.delivered_at ? <Note>{t("job.receiptNo", { n: job.receipt_no, date: bsDate(job.delivered_at, lang) })}</Note> : null}
+      {open && approval !== "approved" && job.total_paisa > 0 ? (
+        <Button variant="outline" title={t("job.approveInPerson")} onPress={() => void run(() => approveInPerson(job.id, job.estimate_version))} />
+      ) : null}
+      {isReceipt && job.delivered_at ? <Note tone="ok">{t("job.receiptNo", { n: num(job.receipt_no!), date: bsDate(job.delivered_at, lang) })}</Note> : null}
       {linkPageReady ? (
-        <Button title={t(isReceipt ? "job.shareReceipt" : "job.share")} onPress={() => void share()} busy={busy} />
+        <Button variant="outline" title={t(isReceipt ? "job.shareReceipt" : "job.share")} onPress={() => void share()} busy={busy} />
       ) : (
         <Note>{t("job.linkNotReady")}</Note>
       )}
@@ -218,31 +237,31 @@ export default function JobCard() {
           <Button variant="link" title={t("job.stopSharing")} onPress={stop} />
         </>
       ) : null}
-      {open && approval !== "approved" && job.total_paisa > 0 ? (
-        <Button variant="link" title={t("job.approveInPerson")} onPress={() => void run(() => approveInPerson(job.id, job.estimate_version))} />
-      ) : null}
-
-      {open ? <Button variant="link" title={t("job.editDetails")} onPress={() => setMode({ kind: "details" })} /> : null}
 
       <JobPhotos job={job} />
 
-      <Heading>{t("job.history")}</Heading>
-      {events.map((e) => (
-        <Note key={e.id}>
-          {`${relTime(e.at, t, lang)} · ${
-            e.kind === "status" && e.status
-              ? t(`job.statuses.${e.status}`)
-              : e.kind === "call_request"
-                ? t("job.callEvent")
-                : t("job.approvedEvent", { method: t(`job.methods.${e.detail?.method === "link" ? "link" : "in_person"}`) })
-          }`}
-        </Note>
-      ))}
+      <Card>
+        <CardHeader title={t("job.history")} />
+        {events.map((e) => (
+          <Note key={e.id}>
+            {`${relTime(e.at, t, lang)} · ${
+              e.kind === "status" && e.status
+                ? t(`job.statuses.${e.status}`)
+                : e.kind === "call_request"
+                  ? t("job.callEvent")
+                  : t("job.approvedEvent", { method: t(`job.methods.${e.detail?.method === "link" ? "link" : "in_person"}`) })
+            }`}
+          </Note>
+        ))}
+      </Card>
 
       {open && isBoss ? <Button variant="link" title={t("job.cancelJob")} onPress={cancel} /> : null}
     </Screen>
   );
 }
+
+const STEPS = ["received", "working", "ready", "delivered"] as const;
+const STAGE: Record<JobStatus, number> = { received: 0, working: 1, waiting_parts: 1, ready: 2, delivered: 3, cancelled: -1 };
 
 /** Add or edit one line. Typing shows this garage's past items with their last price. */
 function LineForm({ job, line, position, onDone }: { job: Job; line: JobLine | null; position: number; onDone: () => void }) {
@@ -296,7 +315,7 @@ function LineForm({ job, line, position, onDone }: { job: Job; line: JobLine | n
   }
 
   return (
-    <Screen title={line ? t("common.edit") : t("job.addLine")}>
+    <Screen title={line ? t("common.edit") : t("job.addLine")} onBack={onDone}>
       <Choices label={t("job.kind")} options={LINE_KINDS.map((k) => ({ value: k, label: t(`job.kinds.${k}`) }))} value={kind} onChange={setKind} />
       <Field label={t("job.description")} value={description} onChangeText={setDescription} maxLength={120} autoFocus={!line} />
       {suggestions.map((s) => (
@@ -342,7 +361,7 @@ function DiscountForm({ job, onDone }: { job: Job; onDone: () => void }) {
   }
 
   return (
-    <Screen title={t("job.discount")}>
+    <Screen title={t("job.discount")} onBack={onDone}>
       <Field label={t("job.discount")} value={value} onChangeText={setValue} keyboardType="decimal-pad" maxLength={12} autoFocus />
       {error ? <Note tone="danger">{error}</Note> : null}
       <Button title={t("common.save")} onPress={save} busy={busy} />
@@ -382,7 +401,7 @@ function DetailsForm({ job, staff, onDone }: { job: Job; staff: Staff[]; onDone:
   }
 
   return (
-    <Screen title={t("job.editDetails")}>
+    <Screen title={t("job.editDetails")} onBack={onDone}>
       <Field label={t("job.complaint")} value={complaint} onChangeText={setComplaint} maxLength={500} multiline />
       <Note>{COMPLAINT_CHIPS.map((c) => t(`job.complaints.${c}`)).join(" · ")}</Note>
       <Field label={t("job.odometer")} value={odometer} onChangeText={setOdometer} keyboardType="number-pad" maxLength={7} />

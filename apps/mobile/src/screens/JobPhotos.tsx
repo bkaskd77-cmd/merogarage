@@ -5,7 +5,9 @@ import { Alert, Image, Modal, Pressable, StyleSheet, Text, View } from "react-na
 import { SafeAreaView } from "react-native-safe-area-context";
 import { errorKey } from "../lib/errors";
 import { deleteJobPhoto, listJobPhotos, pickPhoto, uploadJobPhoto, type JobPhoto } from "../lib/photos";
-import { Button, colors, Heading, Note } from "../ui/kit";
+import { Button, Card, CardHeader, colors, Note } from "../ui/kit";
+import { Icon } from "../ui/icons";
+import { fonts } from "../ui/theme";
 
 /** Photos on the job card: thumbnails, add from camera or gallery, view full size, delete. */
 export function JobPhotos({ job }: { job: { id: string; org_id: string; status: JobStatus } }) {
@@ -67,9 +69,9 @@ export function JobPhotos({ job }: { job: { id: string; org_id: string; status: 
   const canAdd = job.status !== "cancelled" && photos.length < MAX_PHOTOS_PER_JOB;
 
   return (
-    <>
-      <Heading>{t("job.photos")}</Heading>
-      {photos.length === 0 ? <Note>{t("job.noPhotos")}</Note> : null}
+    <Card>
+      <CardHeader title={t("job.photos")} />
+      {photos.length === 0 && !canAdd ? <Note>{t("job.noPhotos")}</Note> : null}
       <View style={s.grid}>
         {photos.map((p) => (
           <Pressable key={p.id} onPress={() => setViewing(p)} accessibilityRole="imagebutton" accessibilityLabel={t(`job.photoKinds.${p.kind}`)}>
@@ -77,30 +79,37 @@ export function JobPhotos({ job }: { job: { id: string; org_id: string; status: 
             <Text style={s.caption}>{t(`job.photoKinds.${p.kind}`)}</Text>
           </Pressable>
         ))}
+        {canAdd && !busy ? (
+          <Pressable onPress={add} accessibilityRole="button" accessibilityLabel={t("job.addPhoto")} style={({ pressed }) => [s.thumb, s.add, pressed && { opacity: 0.7 }]}>
+            <Icon name="camera" color={colors.muted} size={26} />
+          </Pressable>
+        ) : null}
       </View>
       {busy ? <Note>{t("job.uploading")}</Note> : null}
       {error ? <Note tone="danger">{error}</Note> : null}
-      {canAdd && !busy ? <Button variant="link" title={t("job.addPhoto")} onPress={add} /> : null}
 
       <Modal visible={!!viewing} animationType="fade" onRequestClose={() => setViewing(null)}>
         <SafeAreaView style={s.viewer}>
           {viewing?.url ? <Image source={{ uri: viewing.url }} style={s.full} resizeMode="contain" /> : null}
           <View style={s.viewerBar}>
-            {viewing ? <Button variant="link" title={t("job.deletePhoto")} onPress={() => remove(viewing)} /> : null}
-            <Button variant="link" title={t("job.close")} onPress={() => setViewing(null)} />
+            <View style={{ flex: 1 }}>{viewing ? <Button variant="outline" title={t("job.deletePhoto")} onPress={() => remove(viewing)} /> : null}</View>
+            <View style={{ flex: 1 }}>
+              <Button title={t("job.close")} onPress={() => setViewing(null)} />
+            </View>
           </View>
         </SafeAreaView>
       </Modal>
-    </>
+    </Card>
   );
 }
 
 const s = StyleSheet.create({
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  thumb: { width: 96, height: 96, borderRadius: 10, backgroundColor: "#e6ece9" },
+  thumb: { width: 88, height: 88, borderRadius: 12, backgroundColor: colors.line },
   missing: { borderWidth: 1, borderColor: colors.border },
-  caption: { fontSize: 13, color: colors.muted, textAlign: "center", marginTop: 2 },
+  add: { borderWidth: 1.5, borderStyle: "dashed", borderColor: "#9AAAA2", backgroundColor: "transparent", alignItems: "center", justifyContent: "center" },
+  caption: { fontFamily: fonts.regular, fontSize: 13, color: colors.muted, textAlign: "center", marginTop: 2 },
   viewer: { flex: 1, backgroundColor: "#000" },
   full: { flex: 1, width: "100%" },
-  viewerBar: { flexDirection: "row", justifyContent: "space-around", backgroundColor: "#fff" },
+  viewerBar: { flexDirection: "row", gap: 10, padding: 12, backgroundColor: colors.card },
 });

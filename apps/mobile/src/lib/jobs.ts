@@ -1,4 +1,4 @@
-import { OPEN_STATUSES, type JobLineInput, type JobStatus, type LineKind, type NewJobInput, type Role } from "@garage/core";
+import { OPEN_STATUSES, type JobLineInput, type VehicleAttributes, type JobStatus, type LineKind, type NewJobInput, type Role } from "@garage/core";
 import { supabase } from "./supabase";
 
 /** Data access for job cards. The database enforces every rule (RLS, triggers); this file only calls it. */
@@ -65,7 +65,7 @@ export type Job = {
   approved_at: string | null;
   approval_method: "link" | "in_person" | null;
   call_requested_at: string | null;
-  asset: { id: string; identifier_key: string } | null;
+  asset: { id: string; identifier_key: string; attributes: Partial<VehicleAttributes> } | null;
   customer: { id: string; name: string; phone: string } | null;
 };
 
@@ -73,7 +73,7 @@ export async function getJob(id: string): Promise<Job | null> {
   const { data, error } = await supabase
     .from("jobs")
     .select(
-      "id, org_id, number, status, complaint, notes, odometer_km, promised_at, assigned_to, subtotal_paisa, discount_paisa, total_paisa, paid_paisa, balance_paisa, delivered_at, receipt_no, estimate_version, approved_version, approved_at, approval_method, call_requested_at, asset:assets(id, identifier_key), customer:customers(id, name, phone)",
+      "id, org_id, number, status, complaint, notes, odometer_km, promised_at, assigned_to, subtotal_paisa, discount_paisa, total_paisa, paid_paisa, balance_paisa, delivered_at, receipt_no, estimate_version, approved_version, approved_at, approval_method, call_requested_at, asset:assets(id, identifier_key, attributes), customer:customers(id, name, phone)",
     )
     .eq("id", id)
     .maybeSingle();
