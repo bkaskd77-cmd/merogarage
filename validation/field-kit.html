@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="ne">
+<head>
+<meta charset="utf-8">
+<title>Field Kit – Garage Reminder Pilot (Phase 0)</title>
+<style>
+  @page { size: A4; margin: 13mm 14mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Nirmala UI", "Mangal", "Noto Sans Devanagari", "Segoe UI", Arial, sans-serif; color: #1a1a1a; font-size: 11.5pt; line-height: 1.45; margin: 0; }
+  .page { page-break-after: always; break-after: page; }
+  .page:last-child { page-break-after: auto; break-after: auto; }
+  h1 { font-size: 21pt; margin: 0 0 4px; line-height: 1.25; }
+  h2 { font-size: 15pt; margin: 0 0 6px; line-height: 1.3; }
+  h3 { font-size: 12pt; margin: 12px 0 4px; }
+  .en { color: #555; font-size: 9.5pt; }
+  .tag { display: inline-block; font-size: 8.5pt; color: #fff; background: #333; border-radius: 3px; padding: 1px 6px; margin-bottom: 6px; }
+  .box { border: 1.5px solid #333; border-radius: 6px; padding: 10px 12px; margin: 10px 0; }
+  .box.soft { border-color: #999; background: #f6f6f6; }
+  .sms { font-size: 12.5pt; background: #eef6ee; border: 1px solid #8bb98b; border-radius: 10px; padding: 10px 12px; margin: 6px 0; }
+  ol.steps { padding-left: 22px; margin: 6px 0; }
+  ol.steps li { margin: 6px 0; font-size: 13pt; }
+  table { border-collapse: collapse; width: 100%; margin: 6px 0; }
+  td, th { border: 1px solid #666; padding: 5px 7px; vertical-align: top; text-align: left; }
+  th { background: #eee; font-size: 10.5pt; }
+  td.label { width: 38%; background: #fafafa; font-size: 10.5pt; }
+  td.fill { height: 26px; }
+  .q { margin: 8px 0 2px; font-weight: 600; }
+  .q .en { font-weight: 400; display: block; }
+  .line { border-bottom: 1px solid #888; height: 22px; }
+  .line.short { width: 60%; }
+  .sig { display: flex; gap: 24px; margin-top: 18px; }
+  .sig > div { flex: 1; border: 1px solid #666; padding: 8px; min-height: 90px; font-size: 10.5pt; }
+  .half { border-bottom: 2px dashed #999; padding-bottom: 8px; margin-bottom: 10px; }
+  .small { font-size: 9.5pt; }
+  .count { font-size: 9pt; color: #555; }
+  .header { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid #333; margin-bottom: 8px; padding-bottom: 3px; }
+  .header .meta { font-size: 9.5pt; color: #444; }
+  .big { font-size: 15pt; }
+</style>
+</head>
+<body>
+
+<!-- ===================== PAGE 1: LEAFLET ===================== -->
+<div class="page">
+  <span class="tag">पर्चा · Leaflet for garage owners · Print 40</span>
+  <h1>तपाईंका पुराना ग्राहकलाई फेरि ग्यारेजमा फर्काऔं</h1>
+  <p class="big"><b>२ हप्ता पूर्ण नि:शुल्क परीक्षण</b>: कुनै एप, कम्प्युटर वा खर्च चाहिँदैन</p>
+
+  <h3>कसरी काम गर्छ?</h3>
+  <ol class="steps">
+    <li>तपाईंको ग्राहक रेकर्ड (कपी) बाट पुराना ग्राहकको नाम र फोन नम्बर हामी टिप्छौं।</li>
+    <li>सर्भिसको समय भएका ग्राहकलाई <b>तपाईंकै ग्यारेजको नाममा</b> सम्झना SMS जान्छ।</li>
+    <li>कति जना ग्राहक फर्किए, त्यसको हिसाब हामी तपाईंलाई देखाउँछौं।</li>
+  </ol>
+
+  <div class="box soft">
+    <b>SMS को नमुना:</b>
+    <div class="sms">नमस्ते राम जी, तपाईंको बाइक सर्भिस गर्ने समय भयो। श्री गणेश अटो वर्कशप, ९८XXXXXXXX</div>
+  </div>
+
+  <div class="box">
+    <b>हाम्रो वाचा</b>
+    <ul>
+      <li>तपाईंका ग्राहकको जानकारी <b>तपाईंकै हो</b>। हामी कसैलाई दिँदैनौं, बेच्दैनौं।</li>
+      <li>कुनै ग्राहकले "SMS नचाहिने" भने तुरुन्तै बन्द।</li>
+      <li>SMS दिउँसो मात्र। राति पठाइँदैन।</li>
+      <li>परीक्षण नि:शुल्क। मन परे मात्र पछि सानो मासिक शुल्कमा चलाउन सकिन्छ।</li>
+    </ul>
+  </div>
+
+  <table>
+    <tr><td class="label">सम्पर्क व्यक्ति</td><td class="fill"></td></tr>
+    <tr><td class="label">फोन / Viber</td><td class="fill"></td></tr>
+  </table>
+  <p class="en">Leaflet: free 2-week pilot. We send service-reminder SMS to the garage's past customers in the garage's name and report how many came back. Customer data stays the garage's; never shared or sold; stop anytime.</p>
+</div>
+
+<!-- ===================== PAGE 2: CONSENT FORM ===================== -->
+<div class="page">
+  <span class="tag">सहमति पत्र · Pilot consent form · Print 25 (1 per pilot garage, keep a photo)</span>
+  <h2>सहमति पत्र: नि:शुल्क सर्भिस-सम्झना SMS परीक्षण</h2>
+
+  <table>
+    <tr><td class="label">ग्यारेजको नाम</td><td class="fill"></td></tr>
+    <tr><td class="label">ठेगाना (नगरपालिका, वडा, टोल)</td><td class="fill"></td></tr>
+    <tr><td class="label">सञ्चालकको नाम</td><td class="fill"></td></tr>
+    <tr><td class="label">फोन</td><td class="fill"></td></tr>
+    <tr><td class="label">PAN / VAT नं. (भए मात्र)</td><td class="fill"></td></tr>
+  </table>
+
+  <p>म/हामी माथि उल्लेखित ग्यारेजको तर्फबाट <span style="display:inline-block;width:130px;border-bottom:1px solid #888">&nbsp;</span> (परीक्षण सञ्चालक) लाई मिति <span style="display:inline-block;width:75px;border-bottom:1px solid #888">&nbsp;</span> देखि <span style="display:inline-block;width:75px;border-bottom:1px solid #888">&nbsp;</span> सम्म (करिब २ हप्ता) तलका सर्तमा नि:शुल्क सम्झना SMS परीक्षण गर्न सहमति दिन्छु/दिन्छौं।</p>
+
+  <h3>सर्तहरू</h3>
+  <ol>
+    <li>ग्यारेजका ग्राहकलाई सर्भिस, ब्लुबुक नवीकरण वा बीमा नवीकरणको <b>सम्झना मात्र</b> पठाइनेछ, ग्यारेजकै नाममा।</li>
+    <li>ग्राहकको नाम, फोन र गाडीको विवरण <b>ग्यारेजको स्वामित्वमा</b> रहनेछ। परीक्षण सञ्चालकले यो जानकारी अरू कसैलाई दिने, बेच्ने वा अन्य काममा प्रयोग गर्ने छैन।</li>
+    <li>कुनै ग्राहकले SMS नचाहेको बताएमा तुरुन्तै पठाउन बन्द गरिनेछ।</li>
+    <li>SMS बिहान ७ बजेदेखि बेलुका ८ बजेभित्र मात्र पठाइनेछ।</li>
+    <li>परीक्षणको SMS खर्च परीक्षण सञ्चालकले बेहोर्नेछ। ग्यारेजले केही तिर्नुपर्दैन।</li>
+    <li>ग्यारेजले चाहेमा जुनसुकै बेला परीक्षण रोक्न सक्छ। परीक्षण सकिएपछि ग्यारेजले नचाहेमा टिपिएको ग्राहक सूची मेटाइनेछ।</li>
+  </ol>
+
+  <div class="sig">
+    <div><b>ग्यारेजतर्फ</b><br>नाम:<br><br>दस्तखत:<br><br>मिति:</div>
+    <div><b>परीक्षण सञ्चालकतर्फ</b><br>नाम:<br><br>दस्तखत:<br><br>मिति:</div>
+  </div>
+  <p class="en">Consent (summary): free ~2-week reminder pilot; reminders only, in the garage's name; customer data remains the garage's and is not shared, sold or reused; opt-outs honoured immediately; SMS 7 am–8 pm only; SMS cost borne by the pilot operator; garage may stop anytime; copied list deleted on request after the pilot.</p>
+</div>
+
+<!-- ===================== PAGE 3: GARAGE PROFILE ===================== -->
+<div class="page">
+  <div class="header"><h2>ग्यारेज प्रोफाइल <span class="en">Garage profile</span></h2><span class="meta">Print 40 · ID: ______ · मिति: ______</span></div>
+  <table>
+    <tr><td class="label">ग्यारेजको नाम <span class="en">Name</span></td><td class="fill"></td></tr>
+    <tr><td class="label">ठेगाना / क्षेत्र <span class="en">Area</span></td><td class="fill"></td></tr>
+    <tr><td class="label">सञ्चालक र फोन <span class="en">Owner &amp; phone</span></td><td class="fill"></td></tr>
+    <tr><td class="label">कस्ता सवारी? बाइक / गाडी / इलेक्ट्रिक (%) <span class="en">Vehicle mix</span></td><td class="fill"></td></tr>
+    <tr><td class="label">दिनमा कति सवारी आउँछन्? <span class="en">Vehicles per day</span></td><td class="fill"></td></tr>
+    <tr><td class="label">मेकानिक कति जना? <span class="en">Mechanics</span></td><td class="fill"></td></tr>
+    <tr><td class="label">रेकर्ड कसरी राख्छन्? कपी / एक्सेल / मोबाइल / केही होइन <span class="en">How jobs are recorded</span></td><td class="fill"></td></tr>
+    <tr><td class="label">भ्याट बिल दिन्छन्? केबाट? <span class="en">VAT bill? which system</span></td><td class="fill"></td></tr>
+    <tr><td class="label">ग्राहकलाई सम्झाउँछन्? कसरी? <span class="en">Reminds customers? how</span></td><td class="fill"></td></tr>
+    <tr><td class="label">तेल / पार्टस आपूर्तिकर्ता <span class="en">Supplier(s)</span></td><td class="fill"></td></tr>
+    <tr><td class="label">स्मार्टफोन र एप प्रयोग <span class="en">Smartphone / apps used</span></td><td class="fill"></td></tr>
+    <tr><td class="label">सबैभन्दा ठूलो समस्या #१ <span class="en">Pain #1</span></td><td class="fill" style="height:44px"></td></tr>
+    <tr><td class="label">समस्या #२ <span class="en">Pain #2</span></td><td class="fill" style="height:44px"></td></tr>
+    <tr><td class="label">परीक्षणमा सहमत? (हो / होइन) <span class="en">Agreed to pilot?</span></td><td class="fill"></td></tr>
+    <tr><td class="label">तिरेको / अग्रिम (रु) <span class="en">Paid / deposit</span></td><td class="fill"></td></tr>
+    <tr><td class="label">अर्को भेट / काम <span class="en">Next step</span></td><td class="fill"></td></tr>
+  </table>
+  <p class="en">Tip: photograph (with permission) their job book, bill book and customer register. Those photos are our product requirements.</p>
+</div>
+
+<!-- ===================== PAGE 4-5: OWNER INTERVIEW ===================== -->
+<div class="page">
+  <div class="header"><h2>ग्यारेज सञ्चालकसँग कुराकानी <span class="en">Owner interview (30–40 min)</span></h2><span class="meta">Garage ID: ______</span></div>
+  <p class="small"><b>नियम:</b> भविष्यको राय होइन, <b>गएको हप्ता/महिना के भयो</b> सोध्ने। सुरुमा एपको कुरा नगर्ने। संख्या सोध्ने। उनकै शब्द टिप्ने। <span class="en">Ask about past behaviour, not opinions. Don't pitch first. Ask for numbers. Write their exact words.</span></p>
+
+  <div class="q">१. सामान्य दिनमा कति वटा सवारी आउँछन्? बाइक, गाडी र इलेक्ट्रिक कति-कति?<span class="en">How many vehicles on a normal day? Bikes / cars / EVs?</span></div><div class="line"></div><div class="line"></div>
+  <div class="q">२. अहिले काम र ग्राहकको रेकर्ड कसरी राख्नुहुन्छ? (कपी, एक्सेल, मोबाइल, केही पनि होइन)<span class="en">How do you record jobs and customers today?</span></div><div class="line"></div><div class="line"></div>
+  <div class="q">३. पुराना ग्राहकलाई सर्भिसको समय भयो भनेर सम्झाउनुहुन्छ? कसरी? गएको महिना कति जनालाई?<span class="en">Do you remind old customers? How? How many last month?</span></div><div class="line"></div><div class="line"></div>
+  <div class="q">४. तीन महिना अघिका ग्राहकमध्ये कति जना फेरि फर्केर आए होलान्?<span class="en">Of customers served 3 months ago, roughly how many came back?</span></div><div class="line"></div><div class="line"></div>
+  <div class="q">५. सबैभन्दा धेरै समय वा पैसा कहाँ खेर जान्छ? (पार्टस, उधारो, कामदार, बिल)<span class="en">Where do you lose the most time or money?</span></div><div class="line"></div><div class="line"></div><div class="line"></div>
+  <div class="q">६. ग्राहकले बिल वा सर्भिस रेकर्ड माग्छन्? भ्याट बिल दिनुहुन्छ? केबाट?<span class="en">Do customers ask for a bill/record? VAT bill from what?</span></div><div class="line"></div><div class="line"></div>
+</div>
+
+<div class="page">
+  <div class="header"><h2>सञ्चालकसँग कुराकानी (बाँकी) <span class="en">Owner interview (cont.)</span></h2><span class="meta">Garage ID: ______</span></div>
+  <div class="q">७. ग्यारेजका लागि कुनै सफ्टवेयर वा एप चलाउनुभएको छ? के भयो?<span class="en">Tried any garage software/app? What happened?</span></div><div class="line"></div><div class="line"></div>
+  <div class="q">८. तेल र पार्टस कसले दिन्छ? कुनै स्किम वा इनाम दिन्छन्?<span class="en">Who supplies oil/parts? Any schemes or rewards?</span></div><div class="line"></div><div class="line"></div>
+  <div class="q">९. इलेक्ट्रिक गाडी वा स्कुटर आउँछन्? के समस्या देख्नुहुन्छ? बनाउन सक्नुहुन्छ?<span class="en">Do EVs/e-scooters come in? What problems? Can you fix them?</span></div><div class="line"></div><div class="line"></div>
+  <div class="q">१०. अहिले फोन, इन्टरनेट, SMS मा महिनामा कति खर्च हुन्छ?<span class="en">Monthly spend on phone, internet, SMS?</span></div><div class="line"></div>
+  <div class="q">११. (अन्त्यमा) तपाईंको नाममा पुराना ग्राहकलाई २ हप्ता नि:शुल्क सम्झना SMS पठाउन सक्छौं?<span class="en">(End) May we send free reminders to your past customers in your name for 2 weeks?</span></div><div class="line short"></div>
+
+  <h3>उनकै शब्दमा: सबैभन्दा राम्रा ३ वाक्य <span class="en">Best 3 quotes (exact words)</span></h3>
+  <div class="line"></div><div class="line"></div><div class="line"></div>
+  <h3>संख्याहरू <span class="en">Numbers they gave</span></h3>
+  <div class="line"></div><div class="line"></div>
+</div>
+
+<!-- ===================== PAGE 6: MECHANIC ===================== -->
+<div class="page">
+  <div class="header"><h2>मेकानिकसँग कुराकानी <span class="en">Mechanic interview (10–15 min)</span></h2><span class="meta">Garage ID: ______</span></div>
+  <div class="q">१. अन्तिम काम सुरुदेखि अन्त्यसम्म कसरी भयो? के-के लेख्नुभयो?<span class="en">Walk me through your last job. What did you write down?</span></div><div class="line"></div><div class="line"></div><div class="line"></div>
+  <div class="q">२. सबैभन्दा धेरै समय कहाँ खेर जान्छ? (पार्टस पर्खाइ, गाडीको पुरानो रेकर्ड नहुनु…)<span class="en">What wastes your time?</span></div><div class="line"></div><div class="line"></div>
+  <div class="q">३. कामको बेला स्मार्टफोन चलाउनुहुन्छ? कुन-कुन एप? (Viber, TikTok, Facebook, eSewa…)<span class="en">Smartphone at work? Which apps?</span></div><div class="line"></div>
+  <div class="q">४. साहुजीले भने हरेक कामको २ वटा फोटो खिच्नुहुन्छ? किन/किन होइन?<span class="en">Would you take 2 photos per job if asked? Why/why not?</span></div><div class="line"></div><div class="line"></div>
+  <div class="q">५. इलेक्ट्रिक गाडीको तालिम लिनुभएको छ? कहाँ सिक्नुभयो?<span class="en">Any EV training? Where did you learn?</span></div><div class="line"></div>
+
+  <h3>हेर्नुपर्ने कुरा (अवलोकन) <span class="en">What to observe while shadowing</span></h3>
+  <table>
+    <tr><th>कुरा</th><th>के देखियो</th></tr>
+    <tr><td class="label">काम कसरी लेखिन्छ (कपी, पर्ची, केही होइन)</td><td class="fill"></td></tr>
+    <tr><td class="label">बिल कसरी बन्छ, कति समय लाग्छ</td><td class="fill"></td></tr>
+    <tr><td class="label">ग्राहकलाई फोन कति पटक, किन</td><td class="fill"></td></tr>
+    <tr><td class="label">पार्टस कहाँबाट, कति पर्खिनुपर्छ</td><td class="fill"></td></tr>
+    <tr><td class="label">उधारो कसरी हिसाब</td><td class="fill"></td></tr>
+    <tr><td class="label">इन्टरनेट/मोबाइल सिग्नल कस्तो</td><td class="fill"></td></tr>
+  </table>
+</div>
+
+<!-- ===================== PAGE 7: VEHICLE OWNER (2 per page) ===================== -->
+<div class="page">
+  <div class="half">
+    <div class="header"><h2>सवारी धनीसँग कुराकानी <span class="en">Vehicle owner (5–10 min)</span></h2><span class="meta">Garage ID: ____ · बाइक / गाडी / EV</span></div>
+    <div class="q">१. यो सवारीको पछिल्लो सर्भिस कहिले गर्नुभयो? कसरी सम्झनुभयो?</div><div class="line"></div>
+    <div class="q">२. कहिल्यै सर्भिस, ब्लुबुक नवीकरण वा बीमा नवीकरणको मिति बिर्सनुभएको छ? के भयो?</div><div class="line"></div>
+    <div class="q">३. बिल वा सर्भिस रेकर्ड राख्नुहुन्छ? मोबाइलमै भए राम्रो हुन्थ्यो?</div><div class="line"></div>
+    <div class="q">४. सर्भिसको समय भएपछि यो ग्यारेजबाट SMS आए ठीक लाग्छ कि झन्झट?</div><div class="line"></div>
+    <div class="q">५. बेच्ने बेला सर्भिस रेकर्ड भए राम्रो मूल्य पाइन्छ जस्तो लाग्छ?</div><div class="line"></div>
+    <div class="q">६. (इलेक्ट्रिक भए) ब्याट्रीको अवस्था थाहा छ? कसैले जाँच गरेको छ?</div><div class="line"></div>
+  </div>
+  <div>
+    <div class="header"><h2>सवारी धनीसँग कुराकानी <span class="en">Vehicle owner (5–10 min)</span></h2><span class="meta">Garage ID: ____ · बाइक / गाडी / EV</span></div>
+    <div class="q">१. यो सवारीको पछिल्लो सर्भिस कहिले गर्नुभयो? कसरी सम्झनुभयो?</div><div class="line"></div>
+    <div class="q">२. कहिल्यै सर्भिस, ब्लुबुक नवीकरण वा बीमा नवीकरणको मिति बिर्सनुभएको छ? के भयो?</div><div class="line"></div>
+    <div class="q">३. बिल वा सर्भिस रेकर्ड राख्नुहुन्छ? मोबाइलमै भए राम्रो हुन्थ्यो?</div><div class="line"></div>
+    <div class="q">४. सर्भिसको समय भएपछि यो ग्यारेजबाट SMS आए ठीक लाग्छ कि झन्झट?</div><div class="line"></div>
+    <div class="q">५. बेच्ने बेला सर्भिस रेकर्ड भए राम्रो मूल्य पाइन्छ जस्तो लाग्छ?</div><div class="line"></div>
+    <div class="q">६. (इलेक्ट्रिक भए) ब्याट्रीको अवस्था थाहा छ? कसैले जाँच गरेको छ?</div><div class="line"></div>
+  </div>
+</div>
+
+<!-- ===================== PAGE 8: DISTRIBUTOR + FLEET ===================== -->
+<div class="page">
+  <div class="half">
+    <div class="header"><h2>तेल/पार्टस वितरक वा सेल्स प्रतिनिधि <span class="en">Distributor / sales rep (20–30 min)</span></h2><span class="meta">कम्पनी: ________</span></div>
+    <div class="q">१. कति वटा ग्यारेजमा जानुहुन्छ? कति-कति दिनमा? अर्डर कसरी लिनुहुन्छ?</div><div class="line"></div>
+    <div class="q">२. मेकानिकले कुन तेल/पार्टस प्रयोग गर्ने भनेर कसरी निर्णय गर्छन्?</div><div class="line"></div>
+    <div class="q">३. मेकानिकका लागि इनाम/लोयल्टी स्किम चलाउनुहुन्छ? कसरी ट्र्याक गर्नुहुन्छ? कति खर्च लाग्छ?</div><div class="line"></div>
+    <div class="q">४. ग्यारेजहरूबारे के थाहा भए तपाईंलाई धेरै फाइदा हुन्थ्यो? (बिक्री, स्टक, कस्ता सवारी)</div><div class="line"></div>
+    <div class="q">५. ग्यारेजलाई काम लाग्ने नि:शुल्क एप तपाईंका ग्यारेजसम्म पुर्‍याउन सहयोग गर्नुहुन्छ?</div><div class="line"></div>
+    <div class="q">६. (अन्त्यमा) तपाईंका १० वटा ग्यारेजसँग परीक्षण गर्न सकिन्छ?</div><div class="line short"></div>
+  </div>
+  <div>
+    <div class="header"><h2>फ्लिट/ट्याक्सी/डेलिभरी सञ्चालक <span class="en">Fleet owner (15 min)</span></h2><span class="meta">संस्था: ________</span></div>
+    <div class="q">१. कति वटा सवारी छन्? मर्मत कसले गर्छ? सर्भिस, नवीकरण र खर्च कसरी ट्र्याक गर्नुहुन्छ?</div><div class="line"></div><div class="line"></div>
+    <div class="q">२. गएको महिना मर्मतका कारण सवारी कति दिन रोकिए?</div><div class="line"></div>
+    <div class="q">३. सम्झना, खर्चको हिसाब र सर्भिस रेकर्डका लागि प्रति सवारी मासिक शुल्क तिर्नुहुन्छ? कति सम्म?</div><div class="line"></div><div class="line"></div>
+  </div>
+</div>
+
+<!-- ===================== PAGE 9: WEEK-4 RESULTS + PAID OFFER ===================== -->
+<div class="page">
+  <span class="tag">हप्ता ४ · Week 4: show results, then the paid offer · Print 25</span>
+  <h2>परीक्षणको नतिजा र अबको योजना</h2>
+  <table>
+    <tr><td class="label">ग्यारेजको नाम</td><td class="fill"></td></tr>
+    <tr><td class="label">पठाइएका सम्झना SMS</td><td class="fill"></td></tr>
+    <tr><td class="label">फर्केका ग्राहक (१४ दिनभित्र)</td><td class="fill"></td></tr>
+    <tr><td class="label">ती ग्राहकबाट अनुमानित आम्दानी (रु)</td><td class="fill"></td></tr>
+  </table>
+
+  <h3>एप तयार भएपछिका प्लान (परीक्षण मूल्य)</h3>
+  <table>
+    <tr><th style="width:22%">प्लान</th><th style="width:20%">मूल्य</th><th>के पाइन्छ</th></tr>
+    <tr><td>सुरुवाती</td><td>नि:शुल्क</td><td>महिनामा ३० जना ग्राहकसम्म सम्झना</td></tr>
+    <tr><td>ग्यारेज</td><td>रु ९९९ / महिना</td><td>जब कार्ड, रसिद, असीमित ग्राहक, महिनामा ३०० सम्म SMS</td></tr>
+    <tr><td>ग्यारेज प्लस</td><td>रु १,९९९ / महिना</td><td>माथिका सबै + फोटो, कर्मचारी खाता, दैनिक आम्दानी रिपोर्ट, छिटो सहयोग</td></tr>
+  </table>
+
+  <div class="box">
+    <b>संस्थापक ग्यारेज अफर:</b> अहिले नै अग्रिम दिए <b>पहिलो ३ महिना आधा मूल्यमा</b>।
+    <span class="small">(अग्रिम रकम एप सुरु नभए फिर्ता हुन्छ।)</span>
+  </div>
+
+  <table>
+    <tr><td class="label">छानिएको प्लान</td><td class="fill"></td></tr>
+    <tr><td class="label">अग्रिम रकम (रु) र भुक्तानी (QR / नगद)</td><td class="fill"></td></tr>
+    <tr><td class="label">रसिद नं. / मिति</td><td class="fill"></td></tr>
+    <tr><td class="label">ग्यारेज सञ्चालकको दस्तखत</td><td class="fill" style="height:40px"></td></tr>
+  </table>
+  <p class="en">These are test prices; final prices are set at launch. Deposit is refundable if the app does not launch. If your company isn't registered yet, ask your accountant how to receipt deposits properly, or collect signed letters of intent instead.</p>
+</div>
+
+<!-- ===================== PAGE 10: SMS TEMPLATES ===================== -->
+<div class="page">
+  <span class="tag">SMS नमुना · Reminder templates · For you, not for printing many</span>
+  <h2>सम्झना SMS: नमुना र लम्बाइ</h2>
+  <div class="box soft small">
+    <b>खर्चको महत्त्वपूर्ण कुरा:</b> नेपाली (देवनागरी) अक्षरको SMS मा एउटा SMS मा <b>७० अक्षर</b> मात्र अट्छ (लामो भए ६७-६७ अक्षरका टुक्रा)। रोमन (English अक्षर) मा <b>१६०</b> अक्षर अट्छ। लामो नेपाली SMS ले शुल्क दोब्बर/तेब्बर हुन्छ। त्यसैले नेपाली SMS छोटो राख्ने, वा रोमन प्रयोग गर्ने। रोमन SMS मा "।" जस्ता विशेष चिन्ह नराख्ने।
+    <div class="en">Cost rule: Nepali-script SMS = 70 characters per SMS (67 per part if longer). Roman letters = 160 (153 per part). Keep Nepali short or use Roman. Avoid special symbols in Roman SMS.</div>
+  </div>
+
+  <table>
+    <tr><th style="width:12%">ID</th><th>नमुना (उदाहरण नाम राखेर)</th><th style="width:18%">लम्बाइ</th></tr>
+    <tr><td>NE-1<br><span class="en">service</span></td><td>राम जी, बाइक सर्भिसको समय भयो। गणेश अटो ९८४१२३४५६७</td><td class="count" id="c1"></td></tr>
+    <tr><td>NE-2<br><span class="en">bluebook</span></td><td>राम जी, ब्लुबुक नवीकरणको समय आयो। गणेश अटो ९८४१२३४५६७</td><td class="count" id="c2"></td></tr>
+    <tr><td>NE-3<br><span class="en">thank you</span></td><td>धन्यवाद! अर्को सर्भिस माघ १५ तिर। गणेश अटो ९८४१२३४५६७</td><td class="count" id="c3"></td></tr>
+    <tr><td>RO-1<br><span class="en">service</span></td><td>Namaste Ram ji, tapai ko bike service garne samaya bhayo. Ganesh Auto Workshop, 9841234567. SMS nachahine bhae NO reply garnuhos.</td><td class="count" id="c4"></td></tr>
+    <tr><td>RO-2<br><span class="en">bluebook</span></td><td>Namaste Ram ji, bluebook renew garne samaya najikiyo. Ganesh Auto Workshop, 9841234567</td><td class="count" id="c5"></td></tr>
+    <tr><td>RO-3<br><span class="en">thank you</span></td><td>Dhanyabad Ram ji! Tapai ko arko service Magh 15 tira. Ganesh Auto Workshop, 9841234567</td><td class="count" id="c6"></td></tr>
+    <tr><td>RO-4<br><span class="en">EV</span></td><td>Namaste Ram ji, tapai ko EV ko battery ra brake check garne samaya bhayo. Ganesh Auto Workshop, 9841234567</td><td class="count" id="c7"></td></tr>
+  </table>
+  <p class="small">नियम: ग्यारेज सञ्चालकसँग शब्द मिलाएर मात्र पठाउने · बिहान ७ देखि बेलुका ८ भित्र · "NO" वा "नचाहिने" भनेमा तुरुन्तै बन्द · हरेक SMS ट्र्याकिङ शिटमा टिप्ने।</p>
+  <p class="en">The tracking workbook (garage-pilot-tracker.xlsx) builds each customer's message automatically from these templates and counts SMS parts.</p>
+</div>
+
+<script>
+  // Fill in character counts and SMS parts for the template table.
+  document.querySelectorAll('td.count').forEach(function (cell) {
+    var text = cell.previousElementSibling.textContent.trim();
+    var len = Array.from(text).length;
+    var unicode = /[^\x00-\x7F]/.test(text);
+    var parts = unicode ? (len <= 70 ? 1 : Math.ceil(len / 67)) : (len <= 160 ? 1 : Math.ceil(len / 153));
+    cell.textContent = len + ' अक्षर · ' + parts + ' SMS' + (unicode ? ' (नेपाली)' : ' (रोमन)');
+  });
+</script>
+</body>
+</html>

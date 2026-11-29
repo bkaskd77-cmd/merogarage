@@ -1,0 +1,28 @@
+{
+  "name": "nepal-garage-platform",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Software for Nepal's vehicle workshops: job cards, reminders, history.",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "check": "npm run typecheck && npm run lint && npm run test"
+  },
+  "overrides": {
+    "react": "19.3.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.30.0",
+    "eslint": "^9.30.0",
+    "typescript": "~5.8.3",
+    "typescript-eslint": "^8.35.0"
+  }
+}
