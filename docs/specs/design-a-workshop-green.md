@@ -1,6 +1,6 @@
 # Design: Direction A "Workshop Green"
 
-Owner: Claude (PM/architect) · Reviewer/approver: you · Status: **Chosen 29 Nov 2026 · D1–D3 merged · D4 built, in review** (branch `design-d4-link-page`)
+Owner: Claude (PM/architect) · Reviewer/approver: you · Status: **Done: D1–D4 merged 29 Nov 2026**
 Mockups: the private canvas "MeroGarage design directions" (Direction A row: Jobs and Job card).
 
 ## 1. Feel
