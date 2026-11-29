@@ -23,6 +23,8 @@ export function markOffline(savedAt: number | null) {
   emit();
 }
 
+export const isOffline = () => state.offline;
+
 export function useNet(): NetState {
   return useSyncExternalStore(
     (l) => {
@@ -39,6 +41,20 @@ export function useNet(): NetState {
  * `toStore` can drop short-lived values (e.g. signed photo links) before saving.
  */
 export async function cached<T>(key: string, load: () => Promise<T>, toStore: (v: T) => unknown = (v) => v): Promise<T> {
+  // Already offline: show the saved copy at once (no waiting on a dead connection) and refresh behind it.
+  if (state.offline) {
+    const hit = await cacheGet<T>(key);
+    if (hit) {
+      markOffline(hit.savedAt);
+      void load()
+        .then((value) => {
+          markOnline();
+          void cacheSet(key, toStore(value));
+        })
+        .catch(() => undefined);
+      return hit.value;
+    }
+  }
   try {
     const value = await load();
     markOnline();

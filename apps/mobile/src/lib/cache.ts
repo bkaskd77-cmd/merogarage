@@ -62,6 +62,17 @@ export async function cacheSet(key: string, value: unknown): Promise<void> {
   }
 }
 
+/** Save only if nothing is saved under this key yet (never replaces fuller data). */
+export async function cacheSetIfMissing(key: string, value: unknown): Promise<void> {
+  if (!owner) return;
+  try {
+    const d = await db();
+    await d.runAsync("INSERT OR IGNORE INTO kv (key, value, saved_at) VALUES (?, ?, ?)", key, JSON.stringify(value), Date.now());
+  } catch {
+    // skip
+  }
+}
+
 async function prune(d: SQLite.SQLiteDatabase) {
   const rows = await d.getAllAsync<{ key: string; saved_at: number }>("SELECT key, saved_at FROM kv");
   const drop = keysToPrune(rows.map((r) => ({ key: r.key, savedAt: r.saved_at })), MAX_ROWS, Date.now(), MAX_AGE_MS);

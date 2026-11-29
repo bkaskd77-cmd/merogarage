@@ -59,10 +59,15 @@ export default function VehiclePage() {
 
   const reload = useCallback(async () => {
     try {
-      const [vehicle, history, reminders] = await Promise.all([getVehicle(id), listVehicleJobs(id), listVehicleReminders(id)]);
+      // History, reminders and consent are extras: offline the page still opens without them.
+      const [vehicle, history, reminders] = await Promise.all([
+        getVehicle(id),
+        listVehicleJobs(id).catch(() => []),
+        listVehicleReminders(id).catch(() => []),
+      ]);
       setJobs(history);
       setRems(reminders);
-      setConsent(vehicle?.customer ? await getVehicleConsent(vehicle.customer.id) : null);
+      setConsent(vehicle?.customer ? await getVehicleConsent(vehicle.customer.id).catch(() => null) : null);
       setV(vehicle);
     } catch (e) {
       setError(t(errorKey(e)));

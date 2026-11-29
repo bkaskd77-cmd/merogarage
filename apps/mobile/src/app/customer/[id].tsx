@@ -30,7 +30,7 @@ export default function CustomerPage() {
 
   const reload = useCallback(async () => {
     try {
-      const [cust, dueJobs] = await Promise.all([getCustomer(id), customerDueJobs(id)]);
+      const [cust, dueJobs] = await Promise.all([getCustomer(id), customerDueJobs(id).catch(() => [])]);
       setDue(dueJobs);
       setC(cust);
     } catch (e) {

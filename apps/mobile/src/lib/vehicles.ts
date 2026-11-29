@@ -1,7 +1,7 @@
 import type { AddVehicleInput, VehicleAttributes } from "@garage/core";
 import { supabase } from "./supabase";
-import { cacheGet } from "./cache";
-import { cached, markOffline } from "./net";
+import { cacheGet, cacheSetIfMissing } from "./cache";
+import { cached, isOffline, markOffline } from "./net";
 import { filterVehicles, isNetworkError } from "./offline-core";
 
 /** Data access for Step 2. The database enforces every rule (RLS, triggers); this file only calls it. */
@@ -132,17 +132,37 @@ export async function setReminderConsent(customerId: string, granted: boolean) {
 export const getVehicle = (id: string): Promise<Vehicle | null> => cached(`vehicle:${id}`, () => getVehicleLive(id));
 export const getCustomer = (id: string): Promise<Customer | null> => cached(`customer:${id}`, () => getCustomerLive(id));
 
+/** A search row is enough to open the vehicle page offline (until the full page is saved). */
+function seedVehicles(rows: VehicleRow[]): VehicleRow[] {
+  for (const r of rows) {
+    const v: Vehicle = {
+      id: r.asset_id,
+      identifier_raw: r.identifier_raw,
+      identifier_key: r.identifier_key,
+      attributes: r.attributes,
+      notes: null,
+      customer: { id: r.customer_id, name: r.customer_name, phone: r.customer_phone },
+    };
+    void cacheSetIfMissing(`vehicle:${r.asset_id}`, v);
+  }
+  return rows;
+}
+
 /** Recent vehicles are saved on the phone; offline, a search looks through those. */
 export async function searchVehicles(orgId: string, q: string, offset: number): Promise<VehicleRow[]> {
   const key = `vehicles.recent:${orgId}`;
-  if (!q.trim() && offset === 0) return cached(key, () => searchVehiclesLive(orgId, q, offset));
-  try {
-    return await searchVehiclesLive(orgId, q, offset);
-  } catch (e) {
-    if (!isNetworkError(e) || offset > 0) throw e;
+  if (!q.trim() && offset === 0) return cached(key, () => searchVehiclesLive(orgId, q, offset).then(seedVehicles));
+  const fromSaved = async (e: unknown) => {
     const hit = await cacheGet<VehicleRow[]>(key);
     markOffline(hit?.savedAt ?? null);
     if (!hit) throw e;
     return filterVehicles(hit.value, q);
+  };
+  if (isOffline() && offset === 0) return fromSaved(new Error("offline"));
+  try {
+    return seedVehicles(await searchVehiclesLive(orgId, q, offset));
+  } catch (e) {
+    if (!isNetworkError(e) || offset > 0) throw e;
+    return fromSaved(e);
   }
 }
