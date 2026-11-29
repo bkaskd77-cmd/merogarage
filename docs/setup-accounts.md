@@ -18,7 +18,7 @@ Supabase → your project → **Authentication → Hooks** → **Add hook** → 
 **B. Phone provider**
 **Authentication → Sign In / Providers → Phone**:
 1. Turn **Enable Phone provider** on.
-2. If it asks for an SMS provider (Twilio etc.), **don't enter anything**; tell me.
+2. If it insists on an SMS provider, Twilio is OK **for testing only**. Test numbers never send an SMS.
 3. **SMS OTP Expiry:** `300` (5 minutes). **OTP length:** `6`.
 4. **Test Phone Numbers and OTPs:** add three lines in this format (choose your own 6-digit code; keep it in your password manager and don't send it to me):
    - `9779800000001=<your code>` (garage owner A)
@@ -42,5 +42,5 @@ Supabase → your project → **Authentication → Hooks** → **Add hook** → 
 ## Later (I'll tell you when)
 - **Expo:** project for Android builds (Step 2–3).
 - **Vercel:** for the customer link pages (Step 3).
-- **SMS provider** (Sparrow/Aakash): account and sender name (Step 5).
-- **merogarage-prod** Supabase project in **Mumbai**, separate from dev, with the real SMS provider and **no** test numbers or block hook (before the pilot, Step 7).
+- **SMS channel:** open decision (bulk SMS or not, which provider; not Twilio). Decide before Step 5.
+- **merogarage-prod** Supabase project in **Mumbai**, separate from dev, with the chosen SMS channel and **no** test numbers or block hook (before the pilot, Step 7).

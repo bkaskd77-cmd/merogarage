@@ -3,6 +3,7 @@ One line per decision: date, decision, why. Newest first.
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-11-29 | **SMS channel is an open major decision**: whether to use bulk SMS at all and, if yes, which provider. Decide before Step 5 (reminders) and before real logins in the pilot. **Not Twilio for production** (too expensive); Twilio is acceptable for testing only. Code stays behind our own `messaging` interface. | Owner's decision; cost and reach decide it |
 | 2026-11-29 | Dev login = fixed **test phone numbers** (no SMS sent) + a Postgres Send-SMS hook `private.dev_block_sms` that refuses every other number. Prod gets the real SMS provider and neither of these. Hosted auth settings live in the dashboard for now (steps in `docs/setup-accounts.md`). | No cost, no real people in dev (rule 11) |
 | 2026-11-29 | Supabase dev project is `merogarage` (Seoul, ap-northeast-2), used as **dev**. Create **prod in Mumbai** before the pilot (lower latency from Nepal). | Region can't be changed after creation |
 | 2026-11-29 | Helpers and trigger functions moved to a non-API `private` schema (advisor lint 0029). The 4 remaining callable SECURITY DEFINER RPCs (create_garage, invite_member, accept_invites, set_member_active) are intentional, permission-checked and covered by tests (26/26 pass on dev). | Least exposure |

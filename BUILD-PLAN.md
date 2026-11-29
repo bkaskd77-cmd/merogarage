@@ -24,7 +24,7 @@ Start building only after Phase 0 passes (VALIDATION.md). This file covers the t
 | Web | **Next.js** (App Router) | Garage dashboard, public job/history pages, marketing site, internal admin |
 | Backend | **Supabase**: Postgres, Auth, Storage, Edge Functions, cron | Managed, cheap at the start, standard Postgres, so we can move later (e.g., a Nepal data centre if a bank/insurer partner requires it) |
 | Shared logic | `packages/core`: zod schemas, plate normalizer, BS dates, money, reminder rules | Same rules on phone, web and server |
-| SMS | Sparrow SMS or Aakash SMS API behind our own `messaging` interface | Local delivery; swap providers easily; Viber/WhatsApp later |
+| SMS | **Open decision** (bulk SMS or not; provider chosen before Step 5). Candidates: Sparrow SMS, Aakash SMS. Not Twilio (cost). Always behind our own `messaging` interface | Cost and reach decide; swap providers easily; Viber/WhatsApp possible |
 | Our subscription billing | Web checkout (Khalti / eSewa / Fonepay merchant) + bank transfer at first | Google Play merchant accounts aren't available to Nepali companies, so the app stays **consumption-only** (no buy buttons or payment links in the app) |
 | PDFs | Server-side rendering with **Noto Sans Devanagari** | Correct Nepali text in receipts and reports |
 | Dates | Store UTC; display **Bikram Sambat** via a tested converter library | Garages think in BS months |
