@@ -1,3 +1,4 @@
+import NetInfo from "@react-native-community/netinfo";
 import { createClient } from "@supabase/supabase-js";
 import { AppState, Platform } from "react-native";
 import { EncryptedStorage } from "./secure-storage";
@@ -7,20 +8,19 @@ const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
 export const isConfigured = Boolean(url && key && !url.includes("YOUR-PROJECT"));
 
-/** Is the server reachable? A tiny public health check (no login involved), 5 s max. */
-export async function serverReachable(): Promise<boolean> {
-  if (!url || !key) return false;
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 5_000);
-  try {
-    const res = await fetch(`${url}/auth/v1/health`, { headers: { apikey: key }, signal: ctrl.signal });
-    return res.ok;
-  } catch {
-    return false;
-  } finally {
-    clearTimeout(timer);
-  }
-}
+// The phone tells us at once when there is no connection (airplane mode, no signal). Whether the internet
+// really works is checked against OUR server's public health page (never a third-party site): every 5 s
+// while offline, every 60 s while online.
+NetInfo.configure({
+  reachabilityUrl: `${url ?? "http://localhost"}/auth/v1/health`,
+  reachabilityHeaders: key ? { apikey: key } : {},
+  reachabilityTest: async (res) => res.status === 200,
+  reachabilityShortTimeout: 5_000,
+  reachabilityLongTimeout: 60_000,
+  reachabilityRequestTimeout: 5_000,
+  useNativeReachability: false,
+  shouldFetchWiFiSSID: false,
+});
 
 /**
  * Requests give up after 12 s so a dead connection falls back to the saved copy quickly.

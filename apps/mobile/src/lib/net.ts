@@ -1,9 +1,10 @@
+import NetInfo from "@react-native-community/netinfo";
 import { useSyncExternalStore } from "react";
 import { cacheGet, cacheSet } from "./cache";
 import { isNetworkError } from "./offline-core";
-import { serverReachable } from "./supabase";
+import "./supabase"; // sets up the connection check (NetInfo.configure) first
 
-/** Online/offline as the app last saw it (from real requests, no extra library). */
+/** Online/offline: from the phone (NetInfo) and from real requests that failed. */
 export type NetState = { offline: boolean; savedAt: number | null };
 
 let state: NetState = { offline: false, savedAt: null };
@@ -25,7 +26,7 @@ let probe: ReturnType<typeof setInterval> | null = null;
 function startProbe() {
   if (probe) return;
   probe = setInterval(() => {
-    void serverReachable().then((ok) => ok && markOnline());
+    void NetInfo.refresh().then((s) => s.isConnected && s.isInternetReachable === true && markOnline());
   }, 10_000);
 }
 function stopProbe() {
@@ -88,3 +89,9 @@ export async function cached<T>(key: string, load: () => Promise<T>, toStore: (v
 export async function peek<T>(key: string): Promise<T | null> {
   return (await cacheGet<T>(key))?.value ?? null;
 }
+
+// Airplane mode / no signal → offline at once, before any request has to fail; back → online.
+NetInfo.addEventListener((s) => {
+  if (s.isConnected === false || s.isInternetReachable === false) markOffline(null);
+  else if (s.isConnected && s.isInternetReachable === true) markOnline();
+});
