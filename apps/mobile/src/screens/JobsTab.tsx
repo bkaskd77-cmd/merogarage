@@ -5,7 +5,9 @@ import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { errorKey } from "../lib/errors";
 import { plateText, relTime, uiLang } from "../lib/format";
-import { approvalState, callPending, listOpenJobs, prefetchJobs, type JobListRow } from "../lib/jobs";
+import { approvalState, callPending, listOpenJobs, prefetchJobs, withPendingJobs, type JobListRow, type ShownJobRow } from "../lib/jobs";
+import { useQueue } from "../lib/queue";
+import { syncNow } from "../lib/sync";
 import { peek } from "../lib/net";
 import { duesTotal } from "../lib/payments";
 import { remindersDueCount } from "../lib/reminders";
@@ -17,7 +19,8 @@ import { colors, fonts, radius } from "../ui/theme";
 export function JobsTab({ garage }: { garage: Membership }) {
   const { t, i18n } = useTranslation();
   const lang = uiLang(i18n.language);
-  const [rows, setRows] = useState<JobListRow[] | null>(null);
+  const [rows, setRows] = useState<ShownJobRow[] | null>(null);
+  const queue = useQueue();
   const [error, setError] = useState<string | null>(null);
   const [dues, setDues] = useState<{ customers: number; due_paisa: number } | null>(null);
   const [remCount, setRemCount] = useState(0);
@@ -26,7 +29,8 @@ export function JobsTab({ garage }: { garage: Membership }) {
   useFocusEffect(
     useCallback(() => {
       let live = true;
-      void peek<JobListRow[]>(`jobs.open:${garage.orgId}`).then((saved) => live && saved && setRows((cur) => cur ?? saved));
+      void syncNow();
+      void peek<JobListRow[]>(`jobs.open:${garage.orgId}`).then((saved) => live && saved && setRows((cur) => cur ?? withPendingJobs(saved, garage.orgId)));
       duesTotal(garage.orgId)
         .then((d) => live && setDues(d))
         .catch(() => live && setDues(null));
@@ -44,7 +48,8 @@ export function JobsTab({ garage }: { garage: Membership }) {
       return () => {
         live = false;
       };
-    }, [garage.orgId, t]),
+      // queue.version: reload when offline changes are made or sent
+    }, [garage.orgId, t, queue.version]),
   );
 
   return (
@@ -76,10 +81,10 @@ export function JobsTab({ garage }: { garage: Membership }) {
             {group.map((r) => (
               <Item
                 key={r.id}
-                title={r.asset ? plateText(r.asset.identifier_key, lang) : `#${num(r.number)}`}
+                title={r.asset ? plateText(r.asset.identifier_key, lang) : r.number > 0 ? `#${num(r.number)}` : t("job.newNo")}
                 right={r.total_paisa > 0 ? formatNpr(r.total_paisa, lang) : undefined}
                 subtitle={[
-                  `#${num(r.number)} · ${r.customer?.name ?? ""} · ${r.complaint}`,
+                  `${r.number > 0 ? `#${num(r.number)}` : t("job.newNo")} · ${r.customer?.name ?? ""} · ${r.complaint}`,
                   r.promised_at ? t("job.promisedAt", { when: relTime(r.promised_at, t, lang) }) : "",
                 ]
                   .filter(Boolean)
@@ -105,7 +110,8 @@ const GROUP_TONE: Record<JobStatus, PillTone> = {
 };
 
 /** The one thing the garage should notice about this job right now. */
-function jobPill(r: JobListRow, t: (k: string) => string): { label: string; tone: PillTone } {
+function jobPill(r: ShownJobRow, t: (k: string) => string): { label: string; tone: PillTone } {
+  if (r.pending) return { label: t("job.pillPending"), tone: "warn" };
   if (callPending(r)) return { label: t("job.pillCall"), tone: "danger" };
   const a = approvalState(r);
   if (a === "approved") return { label: t("job.pillApproved"), tone: "ok" };

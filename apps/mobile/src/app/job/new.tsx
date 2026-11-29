@@ -1,17 +1,17 @@
-import { COMPLAINT_CHIPS, newJobSchema } from "@garage/core";
+import { COMPLAINT_CHIPS, newJobSchema, type VehicleAttributes } from "@garage/core";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { errorKey } from "../../lib/errors";
 import { eveningIso, nationalPhone, plateText, uiLang, vehicleLine } from "../../lib/format";
-import { createJob, listStaff, type Staff } from "../../lib/jobs";
+import { createJobAnywhere, listStaff, type Staff } from "../../lib/jobs";
 import { searchVehicles, type VehicleRow } from "../../lib/vehicles";
 import { useGarage } from "../../state/session";
 import { Button, Card, CardHeader, Choices, Field, Item, MultiChoices, Note, Screen } from "../../ui/kit";
 
 type Chip = (typeof COMPLAINT_CHIPS)[number];
 type Promise_ = "none" | "today" | "tomorrow";
-type Picked = { assetId: string; customerId: string; plateKey: string; customerName: string };
+type Picked = { assetId: string; customerId: string; plateKey: string; customerName: string; customerPhone?: string; attributes?: Partial<VehicleAttributes> };
 
 export default function NewJob() {
   const { t, i18n } = useTranslation();
@@ -57,7 +57,12 @@ export default function NewJob() {
     setError(null);
     setBusy(true);
     try {
-      const id = await createJob(garage.orgId, parsed.data);
+      const id = await createJobAnywhere(garage.orgId, parsed.data, {
+        plateKey: picked.plateKey,
+        attributes: picked.attributes,
+        customerName: picked.customerName,
+        customerPhone: picked.customerPhone,
+      });
       router.replace({ pathname: "/job/[id]", params: { id } });
     } catch (e) {
       setError(t(errorKey(e)));
@@ -136,7 +141,16 @@ function PickVehicle({ orgId, onPick }: { orgId: string; onPick: (p: Picked) => 
           key={r.asset_id}
           title={plateText(r.identifier_key, lang)}
           subtitle={[vehicleLine(r.attributes, t), `${r.customer_name} · ${nationalPhone(r.customer_phone)}`].filter(Boolean).join("\n")}
-          onPress={() => onPick({ assetId: r.asset_id, customerId: r.customer_id, plateKey: r.identifier_key, customerName: r.customer_name })}
+          onPress={() =>
+            onPick({
+              assetId: r.asset_id,
+              customerId: r.customer_id,
+              plateKey: r.identifier_key,
+              customerName: r.customer_name,
+              customerPhone: r.customer_phone,
+              attributes: r.attributes,
+            })
+          }
         />
       ))}
       {q.trim() !== "" && rows.length === 0 ? <Note>{t("home.noResults")}</Note> : null}

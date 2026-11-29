@@ -11,11 +11,18 @@ let state: NetState = { offline: false, savedAt: null };
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
+const onlineListeners = new Set<() => void>();
+/** Run when the internet comes back (e.g. send the waiting changes). */
+export function onOnline(cb: () => void) {
+  onlineListeners.add(cb);
+}
+
 export function markOnline() {
   stopProbe();
   if (!state.offline) return;
   state = { offline: false, savedAt: null };
   emit();
+  onlineListeners.forEach((cb) => cb());
 }
 
 /**

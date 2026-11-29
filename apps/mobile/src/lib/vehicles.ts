@@ -1,7 +1,10 @@
 import type { AddVehicleInput, VehicleAttributes } from "@garage/core";
 import { supabase } from "./supabase";
 import { cacheGet, cacheSetIfMissing, cacheValuesWithPrefix } from "./cache";
-import { cached, isOffline, markOffline } from "./net";
+import { cached, isOffline, markOffline, markOnline } from "./net";
+import { enqueue, ensureQueue, mapped, newId, queueItems } from "./queue";
+import { syncNow } from "./sync";
+import { localVehicle, pendingVehicle, pendingVehicleRows, type VehicleAddPayload } from "./sync-core";
 import { filterVehicles, isNetworkError } from "./offline-core";
 
 /** Data access for Step 2. The database enforces every rule (RLS, triggers); this file only calls it. */
@@ -155,8 +158,12 @@ async function vehicleFromSavedLists(id: string): Promise<Vehicle | null> {
   return null;
 }
 
-/** The vehicle page: saved page, else (offline) the row from a saved vehicle list. */
-export async function getVehicle(id: string): Promise<Vehicle | null> {
+/** The vehicle page: added offline (not sent yet), saved page, else (offline) the row from a saved vehicle list. */
+export async function getVehicle(rawId: string): Promise<(Vehicle & { pending?: boolean }) | null> {
+  await ensureQueue();
+  const waiting = pendingVehicle(queueItems(), rawId);
+  if (waiting) return localVehicle(waiting);
+  const id = mapped(rawId);
   const key = `vehicle:${id}`;
   if (isOffline() && !(await cacheGet(key))) {
     const saved = await vehicleFromSavedLists(id);
@@ -172,8 +179,50 @@ export async function getVehicle(id: string): Promise<Vehicle | null> {
   }
 }
 
+/** Search, with vehicles added offline (not sent yet) on top. */
+export async function searchVehicles(orgId: string, q: string, offset: number): Promise<Array<VehicleRow & { pending?: boolean }>> {
+  await ensureQueue();
+  const rows = await searchSaved(orgId, q, offset);
+  return offset === 0 ? [...filterVehicles(pendingVehicleRows(queueItems(), orgId), q), ...rows] : rows;
+}
+
+/**
+ * New vehicle + customer. Online: sent at once. Offline: saved on the phone and sent later (the server then
+ * opens the existing vehicle if someone added the same plate meanwhile). A plate already on the phone opens that one.
+ */
+export async function addVehicleAnywhere(orgId: string, input: AddVehicleInput): Promise<{ assetId: string; existed: boolean; pending: boolean }> {
+  await ensureQueue();
+  if (!isOffline()) {
+    try {
+      const r = await addVehicle(orgId, input);
+      markOnline();
+      return { ...r, pending: false };
+    } catch (e) {
+      if (!isNetworkError(e)) throw e;
+    }
+  }
+  const same = [...pendingVehicleRows(queueItems(), orgId), ...((await cacheGet<VehicleRow[]>(`vehicles.recent:${orgId}`))?.value ?? [])].find(
+    (r) => r.identifier_key === input.plate.key,
+  );
+  if (same) return { assetId: same.asset_id, existed: true, pending: false };
+  const p: VehicleAddPayload = {
+    localAssetId: newId(),
+    localCustomerId: newId(),
+    orgId,
+    plate: input.plate.raw,
+    plateKey: input.plate.key,
+    attributes: input.vehicle,
+    phone: input.customer.phone,
+    name: input.customer.name,
+    consent: input.reminderConsent,
+  };
+  await enqueue("vehicle.add", p);
+  void syncNow();
+  return { assetId: p.localAssetId, existed: false, pending: true };
+}
+
 /** Recent vehicles are saved on the phone; offline, a search looks through those. */
-export async function searchVehicles(orgId: string, q: string, offset: number): Promise<VehicleRow[]> {
+async function searchSaved(orgId: string, q: string, offset: number): Promise<VehicleRow[]> {
   const key = `vehicles.recent:${orgId}`;
   if (!q.trim() && offset === 0) return cached(key, () => searchVehiclesLive(orgId, q, offset).then(seedVehicles));
   const fromSaved = async (e: unknown) => {

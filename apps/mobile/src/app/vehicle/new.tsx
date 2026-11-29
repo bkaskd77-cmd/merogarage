@@ -15,7 +15,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { errorKey } from "../../lib/errors";
 import { plateText, uiLang } from "../../lib/format";
-import { addVehicle, findCustomerByPhone } from "../../lib/vehicles";
+import { addVehicleAnywhere, findCustomerByPhone } from "../../lib/vehicles";
 import { useGarage } from "../../state/session";
 import { Button, Card, CardHeader, Check, Choices, Field, Note, Pill, Screen } from "../../ui/kit";
 
@@ -98,7 +98,7 @@ export default function NewVehicle() {
     setErrors({});
     setBusy(true);
     try {
-      const r = await addVehicle(garage.orgId, parsed.data);
+      const r = await addVehicleAnywhere(garage.orgId, parsed.data);
       router.replace({ pathname: "/vehicle/[id]", params: { id: r.assetId, notice: r.existed ? "exists" : "" } });
     } catch (e) {
       setErrors({ form: t(errorKey(e)) });

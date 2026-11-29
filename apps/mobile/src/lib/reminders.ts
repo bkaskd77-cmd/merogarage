@@ -1,6 +1,7 @@
 import { DEFAULT_SERVICE_DAYS, type ReminderKind, type SendChannel, type ServiceDays, type VehicleDateKind } from "@garage/core";
 import { supabase } from "./supabase";
 import { cached } from "./net";
+import { mapped } from "./queue";
 
 /** Reminders (Step 5). Free now: the garage sends from its own phone. The database enforces every rule. */
 
@@ -111,5 +112,6 @@ export const remindersDueCount = (orgId: string): Promise<number> => cached(`rem
 export const reminderStats = (orgId: string): Promise<{ sent: number; came_back: number }> => cached(`reminders.stats:${orgId}`, () => reminderStatsLive(orgId));
 export const getGarageContact = (orgId: string): Promise<{ name: string; phone: string }> => cached(`org.contact:${orgId}`, () => getGarageContactLive(orgId));
 export const getServiceDays = (orgId: string): Promise<ServiceDays> => cached(`reminders.days:${orgId}`, () => getServiceDaysLive(orgId));
-export const listVehicleReminders = (assetId: string): Promise<VehicleReminder[]> => cached(`vehicle.reminders:${assetId}`, () => listVehicleRemindersLive(assetId));
+export const listVehicleReminders = (assetId: string): Promise<VehicleReminder[]> =>
+  cached(`vehicle.reminders:${mapped(assetId)}`, () => listVehicleRemindersLive(mapped(assetId)));
 export const getVehicleConsent = (customerId: string): Promise<boolean> => cached(`customer.consent:${customerId}`, () => getVehicleConsentLive(customerId));

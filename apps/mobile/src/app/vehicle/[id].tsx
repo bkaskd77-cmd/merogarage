@@ -49,7 +49,7 @@ export default function VehiclePage() {
   const lang = uiLang(i18n.language);
   const { id, notice } = useLocalSearchParams<{ id: string; notice?: string }>();
   const garage = useGarage();
-  const [v, setV] = useState<Vehicle | null | undefined>(undefined);
+  const [v, setV] = useState<(Vehicle & { pending?: boolean }) | null | undefined>(undefined);
   const [mode, setMode] = useState<Mode>("view");
   const [error, setError] = useState<string | null>(null);
   const [jobs, setJobs] = useState<VehicleJobRow[]>([]);
@@ -152,6 +152,7 @@ export default function VehiclePage() {
       right={v.customer ? <IconButton icon="phone" label={`${t("customer.call")} ${nationalPhone(v.customer.phone)}`} onPress={() => void Linking.openURL(`tel:${v.customer!.phone}`)} /> : undefined}
     >
       {notice === "exists" ? <Note tone="ok">{t("vehicle.alreadySaved")}</Note> : null}
+      {v.pending ? <Note tone="warn">{t("sync.vehicleWaiting")}</Note> : null}
       {!isRecognizedPlate(v.identifier_key) ? <Note tone="warn">{t("vehicle.checkPlate")}</Note> : null}
       {error ? <Note tone="danger">{error}</Note> : null}
       {v.customer ? (
@@ -167,15 +168,16 @@ export default function VehiclePage() {
       ) : null}
       {v.customer ? (
         <Card>
-          <CardHeader title={t("vehicle.owner")} action={{ label: t("vehicle.changeOwnerShort"), onPress: () => setMode("owner") }} />
+          <CardHeader title={t("vehicle.owner")} action={v.pending ? undefined : { label: t("vehicle.changeOwnerShort"), onPress: () => setMode("owner") }} />
           <LineRow
             title={v.customer.name}
             subtitle={nationalPhone(v.customer.phone)}
             amount="›"
-            onPress={() => router.push({ pathname: "/customer/[id]", params: { id: v.customer!.id } })}
+            onPress={v.pending ? undefined : () => router.push({ pathname: "/customer/[id]", params: { id: v.customer!.id } })}
           />
         </Card>
       ) : null}
+      {v.pending ? null : (
       <Card>
         <CardHeader title={t("reminders.cardTitle")} action={{ label: t("reminders.addCustom"), onPress: () => setMode("custom") }} />
         <LineRow
@@ -202,8 +204,9 @@ export default function VehiclePage() {
         ))}
         {consent === false ? <Note tone="warn">{t("reminders.noConsent")}</Note> : null}
       </Card>
+      )}
       <Card>
-        <CardHeader title={t("vehicle.title")} action={{ label: t("common.edit"), onPress: () => setMode("edit") }} />
+        <CardHeader title={t("vehicle.title")} action={v.pending ? undefined : { label: t("common.edit"), onPress: () => setMode("edit") }} />
         <Note>{[vehicleLine(v.attributes, t), v.attributes.fuel ? t(`vehicle.fuels.${v.attributes.fuel}`) : ""].filter(Boolean).join(" · ") || "—"}</Note>
         {v.notes ? <Note>{v.notes}</Note> : null}
       </Card>
@@ -220,7 +223,7 @@ export default function VehiclePage() {
           />
         ))}
       </Card>
-      {canArchive ? <Button variant="link" title={t("vehicle.archive")} onPress={archive} /> : null}
+      {canArchive && !v.pending ? <Button variant="link" title={t("vehicle.archive")} onPress={archive} /> : null}
     </Screen>
   );
 }

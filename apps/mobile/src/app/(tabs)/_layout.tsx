@@ -1,4 +1,6 @@
 import { Redirect } from "expo-router";
+import { useEffect } from "react";
+import { syncNow } from "../../lib/sync";
 import { Tabs } from "expo-router/tabs";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, View } from "react-native";
@@ -12,6 +14,9 @@ export default function TabsLayout() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { loading, session, offlineUserId, memberships } = useSession();
+  useEffect(() => {
+    if (!loading && (session || offlineUserId)) void syncNow(); // send changes left from last time
+  }, [loading, session, offlineUserId]);
 
   if (loading) {
     return (

@@ -19,9 +19,10 @@ import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Alert, Linking, Share } from "react-native";
 import { estimateLink, linkPageReady } from "../../lib/config";
 import { errorKey } from "../../lib/errors";
+import { useQueue } from "../../lib/queue";
 import { bsDate, eveningIso, nationalPhone, plateText, relTime, uiLang, vehicleLine } from "../../lib/format";
 import {
-  addLine,
+  addLineAnywhere,
   approvalState,
   approveInPerson,
   callPending,
@@ -34,9 +35,12 @@ import {
   shareJobLink,
   stopSharing,
   suggestLines,
+  moveStatus,
   updateJob,
   updateLine,
   type Job,
+  type ShownJob,
+  type ShownLine,
   type JobEvent,
   type JobLine,
   type Staff,
@@ -54,8 +58,8 @@ export default function JobCard() {
   const lang = uiLang(i18n.language);
   const { id } = useLocalSearchParams<{ id: string }>();
   const garage = useGarage();
-  const [job, setJob] = useState<Job | null | undefined>(undefined);
-  const [lines, setLines] = useState<JobLine[]>([]);
+  const [job, setJob] = useState<ShownJob | null | undefined>(undefined);
+  const [lines, setLines] = useState<ShownLine[]>([]);
   const [events, setEvents] = useState<JobEvent[]>([]);
   const [staff, setStaff] = useState<Staff[]>([]);
   const [mode, setMode] = useState<Mode>({ kind: "view" });
@@ -81,9 +85,11 @@ export default function JobCard() {
       setJob((cur) => cur ?? null);
     }
   }, [id, t]);
+  const queue = useQueue();
+  // Reload when offline changes are made or sent (queue.version changes).
   useEffect(() => {
     void reload();
-  }, [reload]);
+  }, [reload, queue.version]);
   useEffect(() => {
     if (garage) listStaff(garage.orgId).then(setStaff).catch(() => setStaff([]));
   }, [garage]);
@@ -127,7 +133,8 @@ export default function JobCard() {
       setBusy(false);
     }
   };
-  const move = (to: JobStatus) => run(() => updateJob(job.id, { status: to }));
+  const move = (to: JobStatus) => run(() => moveStatus(job, to));
+  const waiting = !!job.pending && job.number === 0; // made offline, not on the server yet
   const isReceipt = job.status === "delivered" && job.receipt_no != null;
   const share = () =>
     run(async () => {
@@ -162,16 +169,18 @@ export default function JobCard() {
     label: t(`job.statuses.${st}`),
     state: (i < stage || (i === stage && job.status === "delivered") ? "done" : i === stage ? "current" : "todo") as StepState,
   }));
-  const headerSub = [`#${num(job.number)}`, job.asset ? vehicleLine(job.asset.attributes, t) : "", job.customer?.name ?? ""].filter(Boolean).join(" · ");
+  const jobNo = job.number > 0 ? `#${num(job.number)}` : t("job.newNo");
+  const headerSub = [jobNo, job.asset ? vehicleLine(job.asset.attributes, t) : "", job.customer?.name ?? ""].filter(Boolean).join(" · ");
   const approvalTone = approval === "approved" ? "ok" : approval === "changed" ? "danger" : "warn";
 
   return (
     <Screen
-      title={job.asset ? plateText(job.asset.identifier_key, lang) : `#${num(job.number)}`}
+      title={job.asset ? plateText(job.asset.identifier_key, lang) : jobNo}
       subtitle={headerSub}
       right={job.customer ? <IconButton icon="phone" label={`${t("customer.call")} ${nationalPhone(job.customer.phone)}`} onPress={() => void Linking.openURL(`tel:${job.customer!.phone}`)} /> : undefined}
     >
       {error ? <Note tone="danger">{error}</Note> : null}
+      {job.pending ? <Note tone="warn">{t(waiting ? "sync.jobWaiting" : "sync.changesWaiting")}</Note> : null}
 
       <Card>
         {job.status === "cancelled" ? <Note tone="danger">{`${t("job.statuses.cancelled")} · ${t("job.closed")}`}</Note> : <Stepper steps={steps} />}
@@ -186,7 +195,7 @@ export default function JobCard() {
       </Card>
 
       <Card>
-        <CardHeader title={t("job.details")} action={open ? { label: t("common.edit"), onPress: () => setMode({ kind: "details" }) } : undefined} />
+        <CardHeader title={t("job.details")} action={open && !waiting ? { label: t("common.edit"), onPress: () => setMode({ kind: "details" }) } : undefined} />
         <Body>{job.complaint}</Body>
         {job.promised_at && open ? <Note>{t("job.promisedAt", { when: relTime(job.promised_at, t, lang) })}</Note> : null}
         {job.odometer_km != null ? <Note>{`${t("job.odometer")}: ${num(job.odometer_km)}`}</Note> : null}
@@ -203,7 +212,7 @@ export default function JobCard() {
             title={l.description}
             subtitle={`${t(`job.kinds.${l.kind}`)} · ${lang === "ne" ? toNepaliDigits(String(l.qty)) : l.qty} × ${formatNpr(l.unit_price_paisa, lang)}`}
             amount={formatNpr(l.line_total_paisa, lang)}
-            onPress={open ? () => setMode({ kind: "line", line: l }) : undefined}
+            onPress={open && !l.pending ? () => setMode({ kind: "line", line: l }) : undefined}
           />
         ))}
         {job.discount_paisa > 0 ? (
@@ -213,9 +222,11 @@ export default function JobCard() {
           </>
         ) : null}
         <Row label={t("job.total")} value={formatNpr(job.total_paisa, lang)} strong />
-        {open && job.subtotal_paisa > 0 ? <Button variant="link" title={t("job.discount")} onPress={() => setMode({ kind: "discount" })} /> : null}
+        {open && job.subtotal_paisa > 0 && !waiting ? <Button variant="link" title={t("job.discount")} onPress={() => setMode({ kind: "discount" })} /> : null}
       </Card>
 
+      {waiting ? null : (
+        <>
       <JobPayments job={job} role={role} onChanged={() => void reload()} />
 
       <Note tone={approvalTone}>
@@ -243,6 +254,8 @@ export default function JobCard() {
       ) : null}
 
       <JobPhotos job={job} />
+        </>
+      )}
 
       <Card>
         <CardHeader title={t("job.history")} />
@@ -298,7 +311,7 @@ function LineForm({ job, line, position, onDone }: { job: Job; line: JobLine | n
     setBusy(true);
     try {
       if (line) await updateLine(line.id, parsed.data);
-      else await addLine(job.id, job.org_id, parsed.data, position);
+      else await addLineAnywhere(job.id, parsed.data, position);
       onDone();
     } catch (e) {
       setError(t(errorKey(e)));

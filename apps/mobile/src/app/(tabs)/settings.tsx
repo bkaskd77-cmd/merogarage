@@ -1,6 +1,8 @@
 import { SERVICE_DAY_OPTIONS, toNepaliDigits, type ServiceDays } from "@garage/core";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
+import { Alert } from "react-native";
+import { useQueue } from "../../lib/queue";
 import { useTranslation } from "react-i18next";
 import { setLanguage } from "../../i18n";
 import { errorKey } from "../../lib/errors";
@@ -16,6 +18,15 @@ export default function Settings() {
   const lang = uiLang(i18n.language);
   const garage = useGarage();
   const { signOut } = useSession();
+  const queue = useQueue();
+  const confirmSignOut = () => {
+    const unsent = queue.pending + queue.failed;
+    if (unsent === 0) return void signOut();
+    Alert.alert(t("common.signOut"), t("sync.signOutPending", { n: unsent }), [
+      { text: t("common.cancel"), style: "cancel" },
+      { text: t("common.signOut"), style: "destructive", onPress: () => void signOut() },
+    ]);
+  };
   const [mechanicsPay, setMechanicsPay] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   const isOwner = garage?.role === "owner";
@@ -97,7 +108,7 @@ export default function Settings() {
         <Button variant="outline" title={lang === "ne" ? "English" : "नेपाली"} onPress={() => setLanguage(lang === "ne" ? "en" : "ne")} />
       </Card>
 
-      <Button variant="link" title={t("common.signOut")} onPress={signOut} />
+      <Button variant="link" title={t("common.signOut")} onPress={confirmSignOut} />
     </Screen>
   );
 }

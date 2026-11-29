@@ -1,6 +1,21 @@
 import { OPEN_STATUSES, type JobLineInput, type VehicleAttributes, type JobStatus, type LineKind, type NewJobInput, type Role } from "@garage/core";
 import { supabase } from "./supabase";
-import { cached } from "./net";
+import { cached, isOffline, markOnline } from "./net";
+import { isNetworkError } from "./offline-core";
+import { enqueue, ensureQueue, mapped, newId, queueItems } from "./queue";
+import { sendJobCreate, sendJobStatus, sendLineAdd, syncNow } from "./sync";
+import {
+  hasPendingCreate,
+  hasPendingForJob,
+  overlayJob,
+  overlayLines,
+  overlayOpenJobs,
+  pendingVehicle,
+  type JobCreatePayload,
+  type JobStatusPayload,
+  type LineAddPayload,
+  type WithPending,
+} from "./sync-core";
 
 /** Data access for job cards. The database enforces every rule (RLS, triggers); this file only calls it. */
 
@@ -121,23 +136,45 @@ async function getJobEventsLive(jobId: string): Promise<JobEvent[]> {
   return (data ?? []) as JobEvent[];
 }
 
-export async function createJob(orgId: string, input: NewJobInput): Promise<string> {
-  const { data, error } = await supabase
-    .from("jobs")
-    .insert({
-      org_id: orgId,
-      asset_id: input.assetId,
-      customer_id: input.customerId,
-      complaint: input.complaint,
-      odometer_km: input.odometerKm ?? null,
-      promised_at: input.promisedAt ?? null,
-      assigned_to: input.assignedTo ?? null,
-      notes: input.notes || null,
-    })
-    .select("id")
-    .single();
-  if (error) throw error;
-  return data.id as string;
+/**
+ * New job card. Online: sent at once. Offline (or the connection drops): saved on the phone and sent later.
+ * The id is made here, so a resend never creates a second job. Returns the job id.
+ */
+export async function createJobAnywhere(
+  orgId: string,
+  input: NewJobInput,
+  show: { plateKey: string; attributes?: Partial<VehicleAttributes>; customerName: string; customerPhone?: string },
+): Promise<string> {
+  await ensureQueue();
+  const assetId = mapped(input.assetId);
+  const p: JobCreatePayload = {
+    id: newId(),
+    orgId,
+    assetId,
+    complaint: input.complaint,
+    odometerKm: input.odometerKm ?? null,
+    promisedAt: input.promisedAt ?? null,
+    assignedTo: input.assignedTo ?? null,
+    notes: input.notes || null,
+    plateKey: show.plateKey,
+    attributes: show.attributes ?? {},
+    customerId: mapped(input.customerId),
+    customerName: show.customerName,
+    customerPhone: show.customerPhone ?? "",
+  };
+  // A vehicle added offline must be sent first, so this job waits in line behind it.
+  if (!isOffline() && !pendingVehicle(queueItems(), assetId)) {
+    try {
+      await sendJobCreate(p);
+      markOnline();
+      return p.id;
+    } catch (e) {
+      if (!isNetworkError(e)) throw e;
+    }
+  }
+  await enqueue("job.create", p);
+  void syncNow();
+  return p.id;
 }
 
 export type JobPatch = Partial<{
@@ -161,17 +198,38 @@ export async function approveInPerson(id: string, version: number) {
   if (error) throw error;
 }
 
-export async function addLine(jobId: string, orgId: string, line: JobLineInput, position: number) {
-  const { error } = await supabase.from("job_lines").insert({
-    job_id: jobId,
-    org_id: orgId,
-    kind: line.kind,
-    description: line.description,
-    qty: line.qty,
-    unit_price_paisa: line.unitPricePaisa,
-    position,
-  });
-  if (error) throw error;
+/** Add a work/parts line: at once when online, else saved on the phone (in order behind this job's other changes). */
+export async function addLineAnywhere(jobId: string, line: JobLineInput, position: number) {
+  await ensureQueue();
+  const p: LineAddPayload = { id: newId(), jobId, kind: line.kind, description: line.description, qty: line.qty, unitPricePaisa: line.unitPricePaisa, position };
+  if (!isOffline() && !hasPendingForJob(queueItems(), jobId)) {
+    try {
+      await sendLineAdd(p);
+      markOnline();
+      return;
+    } catch (e) {
+      if (!isNetworkError(e)) throw e;
+    }
+  }
+  await enqueue("line.add", p);
+  void syncNow();
+}
+
+/** Change status from what the phone shows. If someone else changed it meanwhile, the server refuses. */
+export async function moveStatus(job: { id: string; status: JobStatus }, to: JobStatus) {
+  await ensureQueue();
+  const p: JobStatusPayload = { jobId: job.id, from: job.status, to };
+  if (!isOffline() && !hasPendingForJob(queueItems(), job.id)) {
+    try {
+      await sendJobStatus(p);
+      markOnline();
+      return;
+    } catch (e) {
+      if (!isNetworkError(e)) throw e;
+    }
+  }
+  await enqueue("job.status", p);
+  void syncNow();
 }
 
 export async function updateLine(lineId: string, line: JobLineInput) {
@@ -233,13 +291,51 @@ export async function stopSharing(jobId: string) {
 }
 
 // Read through the phone's saved copy (offline: last saved answer).
-export const listOpenJobs = (orgId: string): Promise<JobListRow[]> => cached(`jobs.open:${orgId}`, () => listOpenJobsLive(orgId));
-export const listVehicleJobs = (assetId: string): Promise<VehicleJobRow[]> => cached(`vehicle.jobs:${assetId}`, () => listVehicleJobsLive(assetId));
-export const getJob = (id: string): Promise<Job | null> => cached(`job:${id}`, () => getJobLive(id));
-export const getJobLines = (jobId: string): Promise<JobLine[]> => cached(`job.lines:${jobId}`, () => getJobLinesLive(jobId));
-export const getJobEvents = (jobId: string): Promise<JobEvent[]> => cached(`job.events:${jobId}`, () => getJobEventsLive(jobId));
+export const listVehicleJobs = (assetId: string): Promise<VehicleJobRow[]> =>
+  cached(`vehicle.jobs:${mapped(assetId)}`, () => listVehicleJobsLive(mapped(assetId)));
+
+// Waiting offline changes are shown on top of the server's (or saved) data.
+export type ShownJob = WithPending<Job>;
+export type ShownJobRow = WithPending<JobListRow>;
+export type ShownLine = WithPending<JobLine>;
+
+export async function listOpenJobs(orgId: string): Promise<ShownJobRow[]> {
+  await ensureQueue();
+  let rows: JobListRow[];
+  try {
+    rows = await cached(`jobs.open:${orgId}`, () => listOpenJobsLive(orgId));
+  } catch (e) {
+    if (!isNetworkError(e) || !queueItems().some((i) => i.kind === "job.create" && i.status === "pending")) throw e;
+    rows = [];
+  }
+  return overlayOpenJobs(rows, queueItems(), orgId);
+}
+/** For the saved list shown at start: add the offline-made jobs too. */
+export const withPendingJobs = (rows: readonly JobListRow[], orgId: string): ShownJobRow[] => overlayOpenJobs(rows, queueItems(), orgId);
+
+export async function getJob(id: string): Promise<ShownJob | null> {
+  await ensureQueue();
+  if (hasPendingCreate(queueItems(), id)) return overlayJob(null, id, queueItems()); // not on the server yet
+  return overlayJob(await cached(`job:${id}`, () => getJobLive(id)), id, queueItems());
+}
+
+export async function getJobLines(jobId: string): Promise<ShownLine[]> {
+  await ensureQueue();
+  const lines = hasPendingCreate(queueItems(), jobId) ? [] : await cached(`job.lines:${jobId}`, () => getJobLinesLive(jobId));
+  return overlayLines(lines, jobId, queueItems());
+}
+
+export async function getJobEvents(jobId: string): Promise<JobEvent[]> {
+  await ensureQueue();
+  if (hasPendingCreate(queueItems(), jobId)) return [];
+  return cached(`job.events:${jobId}`, () => getJobEventsLive(jobId));
+}
 export const listStaff = (orgId: string): Promise<Staff[]> => cached(`staff:${orgId}`, () => listStaffLive(orgId));
-export const hasActiveLink = (jobId: string): Promise<boolean> => cached(`job.link:${jobId}`, () => hasActiveLinkLive(jobId));
+export async function hasActiveLink(jobId: string): Promise<boolean> {
+  await ensureQueue();
+  if (hasPendingCreate(queueItems(), jobId)) return false;
+  return cached(`job.link:${jobId}`, () => hasActiveLinkLive(jobId));
+}
 
 let lastPrefetch = 0;
 /** Save the open jobs' details on the phone (at most every 15 minutes) so they open without internet. */
