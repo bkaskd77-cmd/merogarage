@@ -1,17 +1,46 @@
 # Account setup (owner tasks)
 
-Only you handle passwords, keys and billing. **Never paste secrets into chat.** Turn on 2FA everywhere.
+Only you handle passwords, keys, codes and billing. **Never paste secrets into chat.** Turn on 2FA everywhere.
 
-## Now (needed for Step 1)
-1. **GitHub:** create a **private** repo named `merogarage`, empty (no README). Tell me when it's done; I'll connect the local code.
-2. **Supabase:** create a project named `merogarage-dev`.
-   - Region: **Mumbai (ap-south-1)**.
-   - Database password: generate a strong one and keep it in your password manager. I don't need it.
-   - Tell me when it's created. I'll apply the database setup through the connected Supabase tool (you approve each step).
-3. **Supabase → Authentication → Sign In / Providers → Phone:** leave it **off** for now. I'll tell you exactly what to switch on in Step 1c (test phone numbers first, real SMS later).
+## Done
+- GitHub private repo `merogarage`, connected.
+- Supabase project `merogarage` (Seoul), used as **dev**. Database set up and tested by Claude.
+
+## Step 1c: phone login for testing (now)
+Dev uses **fixed test numbers only**. No real SMS is sent and there's no cost. Any other number is refused, so dev can never text a real person.
+
+**A. Hook (do this first)**
+Supabase → your project → **Authentication → Hooks** → **Add hook** → **Send SMS hook**:
+- Type: **Postgres**
+- Schema: **private**, Function: **dev_block_sms**
+- Save, and make sure it's **enabled**.
+
+**B. Phone provider**
+**Authentication → Sign In / Providers → Phone**:
+1. Turn **Enable Phone provider** on.
+2. If it asks for an SMS provider (Twilio etc.), **don't enter anything**; tell me.
+3. **SMS OTP Expiry:** `300` (5 minutes). **OTP length:** `6`.
+4. **Test Phone Numbers and OTPs:** add three lines in this format (choose your own 6-digit code; keep it in your password manager and don't send it to me):
+   - `9779800000001=<your code>` (garage owner A)
+   - `9779800000002=<your code>` (garage owner B, for cross-garage tests)
+   - `9779800000003=<your code>` (mechanic)
+5. **Test OTPs valid until:** `2027-03-31`.
+6. Save.
+
+**C. Try it on your phone**
+1. Install **Expo Go** from the Play Store.
+2. On the PC (phone and PC on the same Wi-Fi), run:
+   ```powershell
+   cd C:\Users\bkask\Desktop\Nepal-Garage-Platform\apps\mobile
+   ```
+   ```powershell
+   npx expo start
+   ```
+   If the phone can't connect, use `npx expo start --tunnel` instead.
+3. Scan the QR code with Expo Go. Log in with `9800000001` and your code, then create a test garage.
 
 ## Later (I'll tell you when)
 - **Expo:** project for Android builds (Step 2–3).
 - **Vercel:** for the customer link pages (Step 3).
 - **SMS provider** (Sparrow/Aakash): account and sender name (Step 5).
-- **merogarage-prod** Supabase project, separate from dev (before the pilot, Step 7).
+- **merogarage-prod** Supabase project in **Mumbai**, separate from dev, with the real SMS provider and **no** test numbers or block hook (before the pilot, Step 7).
