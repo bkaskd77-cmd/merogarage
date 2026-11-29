@@ -35,7 +35,8 @@
           "cameraPermission": "MeroGarage uses the camera to take vehicle photos for job cards.",
           "microphonePermission": false
         }
-      ]
+      ],
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": true

@@ -1,7 +1,7 @@
 /** All user-facing text. Nepali first; every key must exist in both languages. */
 export const ne = {
   app: { name: "मेरो ग्यारेज" },
-  common: { continue: "अगाडि बढ्नुहोस्", loading: "लोड हुँदैछ…", signOut: "लगआउट", language: "भाषा", retry: "फेरि प्रयास गर्नुहोस्", save: "सेभ गर्नुहोस्", edit: "सम्पादन", cancel: "रद्द", yes: "हो", loadMore: "थप हेर्नुहोस्", notes: "नोट" },
+  common: { continue: "अगाडि बढ्नुहोस्", loading: "लोड हुँदैछ…", signOut: "लगआउट", language: "भाषा", retry: "फेरि प्रयास गर्नुहोस्", back: "पछाडि", save: "सेभ गर्नुहोस्", edit: "सम्पादन", cancel: "रद्द", yes: "हो", loadMore: "थप हेर्नुहोस्", notes: "नोट" },
   login: {
     title: "मोबाइल नम्बरबाट लगइन",
     phoneLabel: "मोबाइल नम्बर",
@@ -70,6 +70,7 @@ export const ne = {
     tabJobs: "काम",
     tabVehicles: "गाडी",
     newJob: "+ नयाँ काम",
+    fabNewJob: "नयाँ काम",
     noOpenJobs: "अहिले कुनै खुला काम छैन।",
     newTitle: "नयाँ काम",
     pickVehicle: "गाडी छान्नुहोस्",
@@ -145,6 +146,7 @@ export const ne = {
     shareReceipt: "ग्राहकलाई रसिद पठाउनुहोस्",
     receiptMessage: "नमस्ते {{name}} जी, {{garage}} को रसिद (गाडी {{plate}}) यहाँ हेर्नुहोस्: {{url}}",
   },
+  tabs: { jobs: "काम", vehicles: "गाडी", dues: "उधारो", settings: "सेटिङ" },
   dues: {
     title: "बाँकी भुक्तानी (उधारो)",
     button: "बाँकी भुक्तानी: {{amount}} ({{n}} जना)",
@@ -208,7 +210,7 @@ type Shape<T> = { [K in keyof T]: T[K] extends string ? string : Shape<T[K]> };
 
 export const en: Shape<typeof ne> = {
   app: { name: "MeroGarage" },
-  common: { continue: "Continue", loading: "Loading…", signOut: "Sign out", language: "Language", retry: "Try again", save: "Save", edit: "Edit", cancel: "Cancel", yes: "Yes", loadMore: "Load more", notes: "Notes" },
+  common: { continue: "Continue", loading: "Loading…", signOut: "Sign out", language: "Language", retry: "Try again", back: "Back", save: "Save", edit: "Edit", cancel: "Cancel", yes: "Yes", loadMore: "Load more", notes: "Notes" },
   login: {
     title: "Sign in with your mobile number",
     phoneLabel: "Mobile number",
@@ -277,6 +279,7 @@ export const en: Shape<typeof ne> = {
     tabJobs: "Jobs",
     tabVehicles: "Vehicles",
     newJob: "+ New job",
+    fabNewJob: "New job",
     noOpenJobs: "No open jobs right now.",
     newTitle: "New job",
     pickVehicle: "Choose the vehicle",
@@ -352,6 +355,7 @@ export const en: Shape<typeof ne> = {
     shareReceipt: "Send receipt to customer",
     receiptMessage: "Namaste {{name}} ji, here is your receipt from {{garage}} (vehicle {{plate}}): {{url}}",
   },
+  tabs: { jobs: "Jobs", vehicles: "Vehicles", dues: "Udharo", settings: "Settings" },
   dues: {
     title: "Payment due (udharo)",
     button: "Payment due: {{amount}} ({{n}} customers)",

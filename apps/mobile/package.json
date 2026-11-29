@@ -11,12 +11,14 @@
     "doctor": "expo-doctor"
   },
   "dependencies": {
+    "@expo-google-fonts/mukta": "^0.4.1",
     "@garage/core": "*",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@supabase/supabase-js": "^2.119.2",
     "aes-js": "^3.1.2",
     "expo": "~58.1.0",
     "expo-constants": "~58.0.16",
+    "expo-font": "~58.0.12",
     "expo-image-manipulator": "~58.0.16",
     "expo-image-picker": "~58.0.10",
     "expo-linking": "~58.0.17",
@@ -30,7 +32,8 @@
     "react-native": "0.88.1",
     "react-native-get-random-values": "^2.1.0",
     "react-native-safe-area-context": "~5.11.1",
-    "react-native-screens": "~4.30.1"
+    "react-native-screens": "~4.30.1",
+    "react-native-svg": "15.16.0"
   },
   "devDependencies": {
     "@types/aes-js": "^3.1.4",

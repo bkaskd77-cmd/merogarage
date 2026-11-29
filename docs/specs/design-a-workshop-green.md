@@ -1,6 +1,6 @@
 # Design: Direction A "Workshop Green"
 
-Owner: Claude (PM/architect) · Reviewer/approver: you · Status: **Chosen 29 Nov 2026, not built yet**
+Owner: Claude (PM/architect) · Reviewer/approver: you · Status: **Chosen 29 Nov 2026 · D1 built, in review** (branch `design-d1-look-navigation`)
 Mockups: the private canvas "MeroGarage design directions" (Direction A row: Jobs and Job card).
 
 ## 1. Feel
@@ -16,7 +16,7 @@ Calm and trustworthy. White cards on a soft green-grey background, one green bra
 Top bar (date in BS, garage name, search) · bottom tab bar with 4 tabs: **काम, गाडी, उधारो, सेटिङ** · round "+ नयाँ काम" button above the tab bar · job card (plate, customer and complaint, status pill, total, time) · status stepper (आएको → काम हुँदै → तयार → दिइसकियो) with one big "next" button · line list with totals (total, paid, balance) · outline buttons for secondary actions · photo tiles · due banner (उधारो) on the Jobs tab.
 
 ## 4. Build steps (each reviewed before the next)
-- **D1 Look and navigation:** theme file, Mukta font, restyled base components (screen, card, pill, buttons, fields), bottom tab bar (Jobs, Vehicles, Udharo, Settings), "+ New job" button.
+- **D1 Look and navigation:** theme file, Mukta font, restyled base components (screen, card, pill, buttons, fields), bottom tab bar (Jobs, Vehicles, Udharo, Settings), "+ New job" button. **Built:** `src/ui/theme.ts`, `src/ui/icons.tsx` (own line icons via react-native-svg, no icon font), restyled `src/ui/kit.tsx` (top bar with back arrow, Card, Pill, Fab, outline buttons), tab group `src/app/(tabs)`; Settings tab now holds role, language and sign out.
 - **D2 Jobs list and job card:** cards as in the mockup, status stepper, lines and totals, approval and payment blocks, photos.
 - **D3 Forms and other screens:** new vehicle, new job, vehicle and customer pages, due list, settings, login and create garage.
 - **D4 Customer link page:** estimate and receipt page in the same look.

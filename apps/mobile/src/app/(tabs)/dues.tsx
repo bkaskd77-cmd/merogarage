@@ -2,12 +2,12 @@ import { daysOverdue, formatNpr } from "@garage/core";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, Linking, Share } from "react-native";
-import { errorKey } from "../lib/errors";
-import { bsDate, nationalPhone, uiLang } from "../lib/format";
-import { DUES_PAGE, listDues, type DueRow } from "../lib/payments";
-import { useGarage } from "../state/session";
-import { Button, Item, Note, Screen } from "../ui/kit";
+import { ActivityIndicator, Linking, Share, View } from "react-native";
+import { errorKey } from "../../lib/errors";
+import { bsDate, nationalPhone, uiLang } from "../../lib/format";
+import { DUES_PAGE, listDues, type DueRow } from "../../lib/payments";
+import { useGarage } from "../../state/session";
+import { Button, Item, Note, Screen } from "../../ui/kit";
 
 /** "Payment due" (udharo): customers with unpaid delivered jobs, oldest first. */
 export default function Dues() {
@@ -48,7 +48,7 @@ export default function Dues() {
     });
 
   return (
-    <Screen title={t("dues.title")}>
+    <Screen title={t("dues.title")} back={false}>
       {error ? <Note tone="danger">{error}</Note> : null}
       {rows === null && !error ? <ActivityIndicator /> : null}
       {rows && rows.length === 0 ? <Note>{t("dues.none")}</Note> : null}
@@ -56,7 +56,6 @@ export default function Dues() {
         <DueItem key={r.customer_id} r={r} lang={lang} onRemind={() => remind(r)} />
       ))}
       {hasMore ? <Button variant="link" title={t("common.loadMore")} onPress={() => void load(rows?.length ?? 0)} /> : null}
-      <Button variant="link" title={t("common.cancel")} onPress={() => router.back()} />
     </Screen>
   );
 }
@@ -67,7 +66,8 @@ function DueItem({ r, lang, onRemind }: { r: DueRow; lang: "ne" | "en"; onRemind
   return (
     <>
       <Item
-        title={`${r.customer_name} · ${formatNpr(r.due_paisa, lang)}`}
+        title={r.customer_name}
+        right={formatNpr(r.due_paisa, lang)}
         subtitle={[
           nationalPhone(r.customer_phone),
           t("dues.since", { date: bsDate(r.oldest_delivered_at, lang), days: lang === "ne" ? String(days).replace(/[0-9]/g, (x) => String.fromCharCode(0x0966 + Number(x))) : days }),
@@ -77,8 +77,14 @@ function DueItem({ r, lang, onRemind }: { r: DueRow; lang: "ne" | "en"; onRemind
           .join(" · ")}
         onPress={() => router.push({ pathname: "/customer/[id]", params: { id: r.customer_id } })}
       />
-      <Button variant="link" title={t("customer.call")} onPress={() => void Linking.openURL(`tel:${r.customer_phone}`)} />
-      <Button variant="link" title={t("dues.remind")} onPress={onRemind} />
+      <View style={{ flexDirection: "row", gap: 10 }}>
+        <View style={{ flex: 1 }}>
+          <Button variant="outline" title={t("customer.call")} onPress={() => void Linking.openURL(`tel:${r.customer_phone}`)} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Button variant="outline" title={t("dues.remind")} onPress={onRemind} />
+        </View>
+      </View>
     </>
   );
 }

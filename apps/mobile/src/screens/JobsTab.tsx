@@ -39,7 +39,6 @@ export function JobsTab({ garage }: { garage: Membership }) {
 
   return (
     <>
-      <Button title={t("job.newJob")} onPress={() => router.push("/job/new")} />
       {dues && dues.due_paisa > 0 ? (
         <Button
           variant="link"
