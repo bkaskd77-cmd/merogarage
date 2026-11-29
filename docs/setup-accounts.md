@@ -39,6 +39,17 @@ Supabase → your project → **Authentication → Hooks** → **Add hook** → 
    If the phone can't connect, use `npx expo start --tunnel` instead.
 3. Scan the QR code with Expo Go. Log in with `9800000001` and your code, then create a test garage.
 
+## Step 3 Part B: Vercel for the estimate link page (when you're ready)
+1. vercel.com → **Add New → Project** → import the GitHub repo **merogarage**.
+2. Project name: `merogarage-link`. **Root Directory: `apps/web`** (framework: Next.js, detected).
+3. **Environment Variables** (both are public values, the same ones the app uses):
+   - `SUPABASE_URL` = `https://ybxxbgfhfckjghmdtqna.supabase.co`
+   - `SUPABASE_PUBLISHABLE_KEY` = copy from Supabase → Project Settings → API Keys → **Publishable key**. Never the secret key.
+4. **Deploy**, and turn on **2FA** for your Vercel account.
+5. Tell me the address (for example `https://merogarage-link.vercel.app`). I'll put it in the app so the Share button works.
+
+Note: Vercel's free (Hobby) plan is for non-commercial use, which is fine while we test. Before real garages use it (pilot), we must choose a paid plan or another host. I'll bring options then.
+
 ## Later (I'll tell you when)
 - **Expo:** project for Android builds (Step 2–3).
 - **Vercel:** for the customer link pages (Step 3).

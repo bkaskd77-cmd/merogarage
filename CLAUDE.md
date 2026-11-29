@@ -74,5 +74,6 @@ TypeScript everywhere. Expo (React Native, Android first) in `apps/mobile`, Next
 - dev (mobile): `cd apps/mobile` then `npx expo start` (Expo Go; `--tunnel` if the phone can't connect)
 - all checks: `npm run check` (typecheck + lint + unit tests); bundle check: `npx expo export --platform android` in `apps/mobile`
 - plate normalizer: edit `packages/core/test/fixtures/plates.json` first, then `node scripts/gen-plate-sql-test.mjs` (regenerates the SQL test; CI fails if it's stale). TS (`packages/core/src/plate.ts`) and SQL (`private.plate_key`) must stay identical.
+- web (link page): `npm run dev --workspace @garage/web`; tests `npm test --workspace @garage/web`; needs `apps/web/.env.local` (SUPABASE_URL + SUPABASE_PUBLISHABLE_KEY, public values).
 - db tests: CI runs `supabase test db`. Without Docker, convert a test with `node scripts/hosted-test.mjs <file>` and run it on the **dev** project (it rolls back and leaves nothing).
 - db migrate: add a file in `supabase/migrations/`, apply it to dev with the same name; never edit an applied migration (add a new one).

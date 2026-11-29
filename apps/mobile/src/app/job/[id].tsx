@@ -15,18 +15,23 @@ import {
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, Alert, Linking } from "react-native";
+import { ActivityIndicator, Alert, Linking, Share } from "react-native";
+import { estimateLink, linkPageReady } from "../../lib/config";
 import { errorKey } from "../../lib/errors";
 import { eveningIso, nationalPhone, plateText, relTime, uiLang } from "../../lib/format";
 import {
   addLine,
   approvalState,
   approveInPerson,
+  callPending,
   deleteLine,
   getJob,
   getJobEvents,
   getJobLines,
+  hasActiveLink,
   listStaff,
+  shareJobLink,
+  stopSharing,
   suggestLines,
   updateJob,
   updateLine,
@@ -53,13 +58,15 @@ export default function JobCard() {
   const [mode, setMode] = useState<Mode>({ kind: "view" });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [linkOpen, setLinkOpen] = useState(false);
 
   const reload = useCallback(async () => {
     try {
-      const [j, l, e] = await Promise.all([getJob(id), getJobLines(id), getJobEvents(id)]);
+      const [j, l, e, link] = await Promise.all([getJob(id), getJobLines(id), getJobEvents(id), hasActiveLink(id)]);
       setJob(j);
       setLines(l);
       setEvents(e);
+      setLinkOpen(link);
     } catch (err) {
       setError(t(errorKey(err)));
       setJob((cur) => cur ?? null);
@@ -113,6 +120,22 @@ export default function JobCard() {
     }
   };
   const move = (to: JobStatus) => run(() => updateJob(job.id, { status: to }));
+  const share = () =>
+    run(async () => {
+      const token = await shareJobLink(job.id);
+      const message = t("job.shareMessage", {
+        name: job.customer?.name.split(" ")[0] ?? "",
+        garage: garage.orgName,
+        plate: job.asset ? plateText(job.asset.identifier_key, lang) : "",
+        url: estimateLink(token),
+      });
+      await Share.share({ message });
+    });
+  const stop = () =>
+    Alert.alert(t("job.stopSharing"), t("job.stopConfirm"), [
+      { text: t("common.cancel"), style: "cancel" },
+      { text: t("common.yes"), style: "destructive", onPress: () => void run(() => stopSharing(job.id)) },
+    ]);
   const cancel = () =>
     Alert.alert(t("job.cancelJob"), t("job.cancelConfirm"), [
       { text: t("common.cancel"), style: "cancel" },
@@ -178,6 +201,18 @@ export default function JobCard() {
             ? t("job.approvalApproved", { method: t(`job.methods.${job.approval_method ?? "in_person"}`) })
             : t("job.approvalChanged")}
       </Note>
+      {callPending(job) ? <Note tone="danger">{t("job.callRequested", { when: relTime(job.call_requested_at!, t, lang) })}</Note> : null}
+      {linkPageReady ? (
+        <Button title={t("job.share")} onPress={() => void share()} busy={busy} />
+      ) : (
+        <Note>{t("job.linkNotReady")}</Note>
+      )}
+      {linkOpen ? (
+        <>
+          <Note>{t("job.shared")}</Note>
+          <Button variant="link" title={t("job.stopSharing")} onPress={stop} />
+        </>
+      ) : null}
       {open && approval !== "approved" && job.total_paisa > 0 ? (
         <Button variant="link" title={t("job.approveInPerson")} onPress={() => void run(() => approveInPerson(job.id, job.estimate_version))} />
       ) : null}
@@ -190,7 +225,9 @@ export default function JobCard() {
           {`${relTime(e.at, t, lang)} · ${
             e.kind === "status" && e.status
               ? t(`job.statuses.${e.status}`)
-              : t("job.approvedEvent", { method: t(`job.methods.${e.detail?.method === "link" ? "link" : "in_person"}`) })
+              : e.kind === "call_request"
+                ? t("job.callEvent")
+                : t("job.approvedEvent", { method: t(`job.methods.${e.detail?.method === "link" ? "link" : "in_person"}`) })
           }`}
         </Note>
       ))}

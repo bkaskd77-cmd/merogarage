@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { ActivityIndicator } from "react-native";
 import { errorKey } from "../lib/errors";
 import { plateText, relTime, uiLang } from "../lib/format";
-import { approvalState, listOpenJobs, type JobListRow } from "../lib/jobs";
+import { approvalState, callPending, listOpenJobs, type JobListRow } from "../lib/jobs";
 import type { Membership } from "../state/session";
 import { Button, Heading, Item, Note } from "../ui/kit";
 
@@ -50,6 +50,7 @@ export function JobsTab({ garage }: { garage: Membership }) {
                 [
                   r.total_paisa > 0 ? formatNpr(r.total_paisa, lang) : "",
                   approval === "approved" ? "✓" : approval === "changed" ? "!" : "",
+                  callPending(r) ? "☎" : "",
                   r.promised_at ? t("job.promisedAt", { when: relTime(r.promised_at, t, lang) }) : "",
                 ]
                   .filter(Boolean)

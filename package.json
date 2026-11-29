@@ -17,7 +17,8 @@
     "check": "npm run typecheck && npm run lint && npm run test"
   },
   "overrides": {
-    "react": "19.3.0"
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.30.0",

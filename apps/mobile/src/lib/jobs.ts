@@ -12,6 +12,8 @@ export type JobListRow = {
   total_paisa: number;
   estimate_version: number;
   approved_version: number | null;
+  approved_at: string | null;
+  call_requested_at: string | null;
   asset: { identifier_key: string } | null;
   customer: { name: string } | null;
 };
@@ -19,7 +21,7 @@ export type JobListRow = {
 export async function listOpenJobs(orgId: string): Promise<JobListRow[]> {
   const { data, error } = await supabase
     .from("jobs")
-    .select("id, number, status, complaint, promised_at, total_paisa, estimate_version, approved_version, asset:assets(identifier_key), customer:customers(name)")
+    .select("id, number, status, complaint, promised_at, total_paisa, estimate_version, approved_version, approved_at, call_requested_at, asset:assets(identifier_key), customer:customers(name)")
     .eq("org_id", orgId)
     .in("status", [...OPEN_STATUSES])
     .order("created_at", { ascending: false })
@@ -58,6 +60,7 @@ export type Job = {
   approved_version: number | null;
   approved_at: string | null;
   approval_method: "link" | "in_person" | null;
+  call_requested_at: string | null;
   asset: { id: string; identifier_key: string } | null;
   customer: { id: string; name: string; phone: string } | null;
 };
@@ -66,7 +69,7 @@ export async function getJob(id: string): Promise<Job | null> {
   const { data, error } = await supabase
     .from("jobs")
     .select(
-      "id, org_id, number, status, complaint, notes, odometer_km, promised_at, assigned_to, subtotal_paisa, discount_paisa, total_paisa, estimate_version, approved_version, approved_at, approval_method, asset:assets(id, identifier_key), customer:customers(id, name, phone)",
+      "id, org_id, number, status, complaint, notes, odometer_km, promised_at, assigned_to, subtotal_paisa, discount_paisa, total_paisa, estimate_version, approved_version, approved_at, approval_method, call_requested_at, asset:assets(id, identifier_key), customer:customers(id, name, phone)",
     )
     .eq("id", id)
     .maybeSingle();
@@ -100,7 +103,7 @@ export async function getJobLines(jobId: string): Promise<JobLine[]> {
   return (data ?? []).map((l) => ({ ...l, qty: Number(l.qty) })) as JobLine[];
 }
 
-export type JobEvent = { id: number; kind: "status" | "approval"; status: JobStatus | null; detail: { method?: string } | null; at: string };
+export type JobEvent = { id: number; kind: "status" | "approval" | "call_request"; status: JobStatus | null; detail: { method?: string } | null; at: string };
 
 export async function getJobEvents(jobId: string): Promise<JobEvent[]> {
   const { data, error } = await supabase
@@ -198,4 +201,28 @@ export async function listStaff(orgId: string): Promise<Staff[]> {
     .order("created_at");
   if (error) throw error;
   return (data ?? []) as Staff[];
+}
+
+/** The customer asked for a call after their last approval (shown as a red note). */
+export function callPending(j: Pick<Job, "call_requested_at" | "approved_at" | "status">): boolean {
+  if (!j.call_requested_at || !["received", "working", "waiting_parts", "ready"].includes(j.status)) return false;
+  return !j.approved_at || j.call_requested_at > j.approved_at;
+}
+
+/** The job's private link token (created on first share). */
+export async function shareJobLink(jobId: string): Promise<string> {
+  const { data, error } = await supabase.rpc("share_job_link", { p_job: jobId });
+  if (error) throw error;
+  return data as string;
+}
+
+export async function hasActiveLink(jobId: string): Promise<boolean> {
+  const { data, error } = await supabase.from("job_links").select("id").eq("job_id", jobId).is("revoked_at", null).limit(1);
+  if (error) throw error;
+  return (data ?? []).length > 0;
+}
+
+export async function stopSharing(jobId: string) {
+  const { error } = await supabase.rpc("stop_sharing_job", { p_job: jobId });
+  if (error) throw error;
 }

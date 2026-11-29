@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(41);
+select plan(43);
 
 create schema t;
 grant usage on schema t to authenticated, anon;
@@ -124,6 +124,11 @@ do $$ begin
 end $$;
 select throws_ok($$select count(*) from jobs$$, '42501', null, 'anonymous users cannot read jobs');
 select throws_ok($$select * from public.suggest_job_lines(gen_random_uuid(), '')$$, '42501', null, 'anonymous users cannot get suggestions');
+
+-- ---------------------------------------------------------------- deleting a whole garage (admin, cascade)
+reset role;
+select lives_ok($$delete from organizations where id = t.org('orgA')$$, 'a whole garage with jobs and lines can be deleted');
+select is((select count(*)::int from jobs where org_id = t.org('orgA')), 0, 'its jobs are gone with it');
 
 select * from finish();
 rollback;
