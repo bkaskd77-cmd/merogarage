@@ -7,6 +7,21 @@ const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
 export const isConfigured = Boolean(url && key && !url.includes("YOUR-PROJECT"));
 
+/** Is the server reachable? A tiny public health check (no login involved), 5 s max. */
+export async function serverReachable(): Promise<boolean> {
+  if (!url || !key) return false;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 5_000);
+  try {
+    const res = await fetch(`${url}/auth/v1/health`, { headers: { apikey: key }, signal: ctrl.signal });
+    return res.ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Requests give up after 12 s so a dead connection falls back to the saved copy quickly.
  * Photo uploads/downloads (storage) are left alone: they can be slow on 2G/3G.

@@ -56,7 +56,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const refresh = useCallback(async () => {
-    const { data, error } = await supabase.auth.getSession();
+    // A stale login retries for up to 30 s without internet: after 4 s, open with what is saved on the phone
+    // and let the login finish in the background.
+    const pending = supabase.auth.getSession();
+    const first = await Promise.race([pending, new Promise<"slow">((r) => setTimeout(() => r("slow"), 4_000))]);
+    if (first === "slow" && (await openSaved(null))) {
+      void pending.then(({ data: late }) => {
+        if (late.session) {
+          setSession(late.session);
+          setOfflineUserId(null);
+        }
+      });
+      return;
+    }
+    const { data, error } = first === "slow" ? await pending : first;
     if (data.session) {
       const userId = data.session.user.id;
       setSession(data.session);

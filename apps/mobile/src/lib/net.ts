@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { cacheGet, cacheSet } from "./cache";
 import { isNetworkError } from "./offline-core";
+import { serverReachable } from "./supabase";
 
 /** Online/offline as the app last saw it (from real requests, no extra library). */
 export type NetState = { offline: boolean; savedAt: number | null };
@@ -10,14 +11,35 @@ const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
 export function markOnline() {
+  stopProbe();
   if (!state.offline) return;
   state = { offline: false, savedAt: null };
   emit();
 }
 
+/**
+ * While offline the app does not call the server at all (a stale login would make each call retry for up
+ * to 30 s). Instead one tiny check every 10 s notices when the internet is back.
+ */
+let probe: ReturnType<typeof setInterval> | null = null;
+function startProbe() {
+  if (probe) return;
+  probe = setInterval(() => {
+    void serverReachable().then((ok) => ok && markOnline());
+  }, 10_000);
+}
+function stopProbe() {
+  if (probe) clearInterval(probe);
+  probe = null;
+}
+
+/** The error used when the app is offline and nothing is saved for this screen. */
+const offlineError = () => Object.assign(new Error("Network request failed (offline)"), { name: "OfflineError" });
+
 /** savedAt: when the data now on screen was saved (the oldest one shown wins). */
 export function markOffline(savedAt: number | null) {
   const next = state.offline && state.savedAt !== null && savedAt !== null ? Math.min(state.savedAt, savedAt) : (savedAt ?? state.savedAt);
+  startProbe();
   if (state.offline && next === state.savedAt) return;
   state = { offline: true, savedAt: next };
   emit();
@@ -41,19 +63,12 @@ export function useNet(): NetState {
  * `toStore` can drop short-lived values (e.g. signed photo links) before saving.
  */
 export async function cached<T>(key: string, load: () => Promise<T>, toStore: (v: T) => unknown = (v) => v): Promise<T> {
-  // Already offline: show the saved copy at once (no waiting on a dead connection) and refresh behind it.
+  // Already offline: saved copy at once, or "no internet" at once. No server calls until the check sees it back.
   if (state.offline) {
     const hit = await cacheGet<T>(key);
-    if (hit) {
-      markOffline(hit.savedAt);
-      void load()
-        .then((value) => {
-          markOnline();
-          void cacheSet(key, toStore(value));
-        })
-        .catch(() => undefined);
-      return hit.value;
-    }
+    if (!hit) throw offlineError();
+    markOffline(hit.savedAt);
+    return hit.value;
   }
   try {
     const value = await load();
