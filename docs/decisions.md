@@ -3,6 +3,7 @@ One line per decision: date, decision, why. Newest first.
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-11-29 | Step 4: payments recorded by owner, manager, cashier; per-garage setting "Mechanics can record payments" (off by default, owner can switch on) for garages where mechanics collect money. Receipt = the same private link (no PDF); due reminders shared from the garage's phone; 2 reviewed parts. | Owner's choices; works for one-person and bigger garages |
 | 2026-11-29 | Job photos: private bucket, path `<garage>/<job>/<photo>.jpg`, storage rules check the path against the user's garages; shrunk on the phone (1280 px, JPEG ~300 KB, no location data); 10-minute signed links; 20 per job. Photos are not shown on the customer link page yet (would need server-side signing). | Privacy, small uploads on weak internet |
 | 2026-11-29 | Estimate link page = **plain HTML with no JavaScript** (Next.js route handler in `apps/web`), about 4 KB, strict security headers (no scripts allowed, no referrer, noindex). GET never changes anything (WhatsApp/Viber previews only read); Approve/Call are form posts. | Opens fast on any phone; safe with link previews |
 | 2026-11-29 | Two public database functions, `get_job_by_token` and `respond_to_estimate`, are SECURITY DEFINER and callable without login **on purpose** (advisor warning 0028 expected). They check a 256-bit token and return a fixed, minimal set of fields; 33 tests. | The vehicle owner has no account |
