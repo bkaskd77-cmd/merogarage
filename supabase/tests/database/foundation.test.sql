@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(24);
+select plan(26);
 
 -- ---------------------------------------------------------------- test helpers (rolled back)
 create schema t;
@@ -45,7 +45,7 @@ select throws_ok(
   '42501', null, 'B cannot add itself to garage A');
 select throws_ok($$select public.invite_member(t.org('orgA'), '+9779800000003', 'mechanic')$$,
   '42501', null, 'B cannot invite into garage A');
-select throws_ok($$select public.write_audit(null, 'x', 'y', null, null)$$,
+select throws_ok($$select private.write_audit(null, 'x', 'y', null, null)$$,
   '42501', null, 'clients cannot write fake audit entries');
 
 -- ---------------------------------------------------------------- back to A
@@ -89,6 +89,8 @@ do $$ begin
   perform set_config('request.jwt.claims', '{"role":"anon"}', true);
 end $$;
 select throws_ok($$select count(*) from organizations$$, '42501', null, 'anonymous users cannot read garages');
+select throws_ok($$select public.create_garage('Anon', '+9779800000005')$$, '42501', null, 'anonymous users cannot create garages');
+select throws_ok($$select private.is_member(gen_random_uuid())$$, '42501', null, 'anonymous users cannot use private helpers');
 
 select * from finish();
 rollback;

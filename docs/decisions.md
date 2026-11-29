@@ -3,6 +3,8 @@ One line per decision: date, decision, why. Newest first.
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-11-29 | Supabase dev project is `merogarage` (Seoul, ap-northeast-2), used as **dev**. Create **prod in Mumbai** before the pilot (lower latency from Nepal). | Region can't be changed after creation |
+| 2026-11-29 | Helpers and trigger functions moved to a non-API `private` schema (advisor lint 0029). The 4 remaining callable SECURITY DEFINER RPCs (create_garage, invite_member, accept_invites, set_member_active) are intentional, permission-checked and covered by tests (26/26 pass on dev). | Least exposure |
 | 2026-11-29 | **Product name: MeroGarage** (मेरो ग्यारेज). Scope: vehicles only (bikes → cars, EVs, fleets, parts, reports). Trademark/domain check pending (owner). | Owner's choice; clear to garages |
 | 2026-11-29 | Non-vehicle repair (phone, AC, appliances…) belongs to the sister project **SajiloKaam**. MeroGarage will connect to it later through a clean API and shared design rules; separate databases. | Owner's choice; keeps each product focused |
 | 2026-11-29 | zod upgraded to v4 (fixes a high-severity memory issue). 3 moderate audit findings remain in Expo's build tooling (minimatch, dev-time only); accepted; CI fails only on high/critical. | Security with no app breakage |
