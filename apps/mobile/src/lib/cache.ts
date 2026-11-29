@@ -62,6 +62,18 @@ export async function cacheSet(key: string, value: unknown): Promise<void> {
   }
 }
 
+/** All saved values whose key starts with this prefix (e.g. every garage's saved vehicle list). */
+export async function cacheValuesWithPrefix<T>(prefix: string): Promise<T[]> {
+  if (!owner) return [];
+  try {
+    const d = await db();
+    const rows = await d.getAllAsync<{ value: string }>("SELECT value FROM kv WHERE key LIKE ?", `${prefix}%`);
+    return rows.map((r) => JSON.parse(r.value) as T);
+  } catch {
+    return [];
+  }
+}
+
 /** Save only if nothing is saved under this key yet (never replaces fuller data). */
 export async function cacheSetIfMissing(key: string, value: unknown): Promise<void> {
   if (!owner) return;

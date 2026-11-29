@@ -1,6 +1,6 @@
 import type { AddVehicleInput, VehicleAttributes } from "@garage/core";
 import { supabase } from "./supabase";
-import { cacheGet, cacheSetIfMissing } from "./cache";
+import { cacheGet, cacheSetIfMissing, cacheValuesWithPrefix } from "./cache";
 import { cached, isOffline, markOffline } from "./net";
 import { filterVehicles, isNetworkError } from "./offline-core";
 
@@ -129,23 +129,47 @@ export async function setReminderConsent(customerId: string, granted: boolean) {
 }
 
 // Read through the phone's saved copy (offline: last saved answer).
-export const getVehicle = (id: string): Promise<Vehicle | null> => cached(`vehicle:${id}`, () => getVehicleLive(id));
 export const getCustomer = (id: string): Promise<Customer | null> => cached(`customer:${id}`, () => getCustomerLive(id));
 
 /** A search row is enough to open the vehicle page offline (until the full page is saved). */
+const rowToVehicle = (r: VehicleRow): Vehicle => ({
+  id: r.asset_id,
+  identifier_raw: r.identifier_raw,
+  identifier_key: r.identifier_key,
+  attributes: r.attributes,
+  notes: null,
+  customer: { id: r.customer_id, name: r.customer_name, phone: r.customer_phone },
+});
+
 function seedVehicles(rows: VehicleRow[]): VehicleRow[] {
-  for (const r of rows) {
-    const v: Vehicle = {
-      id: r.asset_id,
-      identifier_raw: r.identifier_raw,
-      identifier_key: r.identifier_key,
-      attributes: r.attributes,
-      notes: null,
-      customer: { id: r.customer_id, name: r.customer_name, phone: r.customer_phone },
-    };
-    void cacheSetIfMissing(`vehicle:${r.asset_id}`, v);
-  }
+  for (const r of rows) void cacheSetIfMissing(`vehicle:${r.asset_id}`, rowToVehicle(r));
   return rows;
+}
+
+/** Offline: find the vehicle in the vehicle lists saved on the phone. */
+async function vehicleFromSavedLists(id: string): Promise<Vehicle | null> {
+  for (const rows of await cacheValuesWithPrefix<VehicleRow[]>("vehicles.recent:")) {
+    const r = rows.find((x) => x.asset_id === id);
+    if (r) return rowToVehicle(r);
+  }
+  return null;
+}
+
+/** The vehicle page: saved page, else (offline) the row from a saved vehicle list. */
+export async function getVehicle(id: string): Promise<Vehicle | null> {
+  const key = `vehicle:${id}`;
+  if (isOffline() && !(await cacheGet(key))) {
+    const saved = await vehicleFromSavedLists(id);
+    if (saved) return saved;
+  }
+  try {
+    return await cached(key, () => getVehicleLive(id));
+  } catch (e) {
+    if (!isNetworkError(e)) throw e;
+    const saved = await vehicleFromSavedLists(id);
+    if (saved) return saved;
+    throw e;
+  }
 }
 
 /** Recent vehicles are saved on the phone; offline, a search looks through those. */
