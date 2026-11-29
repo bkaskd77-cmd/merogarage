@@ -6,7 +6,7 @@ import { useSession } from "../state/session";
 import { Note, Screen } from "../ui/kit";
 import { colors } from "../ui/theme";
 
-/** Start: send the user to login, garage setup or the Jobs tab. */
+/** Start: send the user to login, garage setup or the Today tab. */
 export default function Start() {
   const { t } = useTranslation();
   const { loading, session, memberships } = useSession();
@@ -27,5 +27,5 @@ export default function Start() {
   }
   if (!session) return <Redirect href="/login" />;
   if (!memberships[0]) return <Redirect href="/create-garage" />;
-  return <Redirect href="/jobs" />;
+  return <Redirect href="/today" />;
 }

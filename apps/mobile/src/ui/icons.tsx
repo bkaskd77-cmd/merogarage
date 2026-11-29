@@ -2,12 +2,18 @@ import type { ColorValue } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 
 /** Simple line icons (no icon font: keeps the app small). Decorative: screen readers use the button label. */
-export type IconName = "jobs" | "vehicles" | "dues" | "settings" | "plus" | "search" | "back" | "phone" | "camera" | "share" | "check";
+export type IconName = "today" | "jobs" | "vehicles" | "dues" | "settings" | "plus" | "search" | "back" | "phone" | "camera" | "share" | "check";
 
 export function Icon({ name, color, size = 24, strokeWidth = 2 }: { name: IconName; color: ColorValue; size?: number; strokeWidth?: number }) {
   const p = { stroke: color, strokeWidth, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, fill: "none" };
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {name === "today" ? (
+        <>
+          <Rect {...p} x={3} y={5} width={18} height={16} rx={2} />
+          <Path {...p} d="M3 10h18M8 3v4M16 3v4M8 15h3" />
+        </>
+      ) : null}
       {name === "jobs" ? <Path {...p} d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z" /> : null}
       {name === "vehicles" ? (
         <>

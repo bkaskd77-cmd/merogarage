@@ -1,6 +1,6 @@
 # Step 6 spec: Today screen, offline jobs, speed pass
 
-Owner: Claude (PM/architect) · Reviewer/approver: you · Status: **Approved, building Part A** · 29 Nov 2026
+Owner: Claude (PM/architect) · Reviewer/approver: you · Status: **Part A built, in review** (Parts B–D next) · 29 Nov 2026
 Pains solved: the owner doesn't know today's income or what is waiting; internet in workshops is patchy, so the app must keep working without it (see `mvp.md`, `BUILD-PLAN.md`).
 
 ## 1. Goal
@@ -15,7 +15,8 @@ Pains solved: the owner doesn't know today's income or what is waiting; internet
 3. **Udharo:** total due and number of customers (tap → Udharo tab).
 4. **Reminders:** due today (tap → Reminders), sent in the last 30 days, and how many came back.
 - One server call (`today_summary`), no personal data in it, under 1 second with 20,000 jobs and 50,000 payments.
-- Money numbers are shown to **owner, manager and cashier** only (mechanics see jobs and reminders, not income); the server enforces it, not just the app.
+- Money numbers are shown to **owner, manager and cashier** only (mechanics see jobs and reminders, not income); the server enforces it for the totals. Individual payments on a job page stay visible to staff as before, and the udharo total stays visible to all as it already was on the Jobs tab.
+- "This month" = the current BS month: the app sends the BS month's first day; the server accepts only 0–32 days back.
 
 ## 3. Offline mode
 **Works offline (owner's choice: jobs + new vehicles):** see recent jobs, vehicles and customers; create job cards; add work and parts lines; change status; add a new vehicle and customer.

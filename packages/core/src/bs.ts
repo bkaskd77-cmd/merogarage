@@ -88,6 +88,12 @@ export function adToBs(date: string | Date): BsDate | null {
 
 const NPT_OFFSET_MS = (5 * 60 + 45) * 60 * 1000; // Nepal: UTC+5:45, no daylight saving
 
+/** First day of the BS month that contains this AD date, as AD "YYYY-MM-DD" (for "this month" totals). */
+export function bsMonthStartAd(isoDate: string): string | null {
+  const bs = adToBs(isoDate);
+  return bs ? bsToAd(bs.year, bs.month, 1).toISOString().slice(0, 10) : null;
+}
+
 /** A stored UTC timestamp → the BS date in Nepal. */
 export function nepalDateBs(isoOrDate: string | Date): BsDate | null {
   const ms = (typeof isoOrDate === "string" ? Date.parse(isoOrDate) : isoOrDate.getTime()) + NPT_OFFSET_MS;

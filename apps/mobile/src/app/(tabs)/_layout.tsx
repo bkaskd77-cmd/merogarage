@@ -7,7 +7,7 @@ import { useSession } from "../../state/session";
 import { Icon } from "../../ui/icons";
 import { colors, fonts } from "../../ui/theme";
 
-/** Bottom tab bar: Jobs, Vehicles, Udharo, Settings. Only for a signed-in user with a garage. */
+/** Bottom tab bar: Today, Jobs, Vehicles, Udharo, Settings. Only for a signed-in user with a garage. */
 export default function TabsLayout() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -33,6 +33,7 @@ export default function TabsLayout() {
         tabBarLabelStyle: { fontFamily: fonts.semibold, fontSize: 13 },
       }}
     >
+      <Tabs.Screen name="today" options={{ title: t("tabs.today"), tabBarIcon: ({ color }) => <Icon name="today" color={color} /> }} />
       <Tabs.Screen name="jobs" options={{ title: t("tabs.jobs"), tabBarIcon: ({ color }) => <Icon name="jobs" color={color} /> }} />
       <Tabs.Screen name="vehicles" options={{ title: t("tabs.vehicles"), tabBarIcon: ({ color }) => <Icon name="vehicles" color={color} /> }} />
       <Tabs.Screen name="dues" options={{ title: t("tabs.dues"), tabBarIcon: ({ color }) => <Icon name="dues" color={color} /> }} />

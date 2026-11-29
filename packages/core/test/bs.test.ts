@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adToBs, BS_MAX_YEAR, BS_MIN_YEAR, bsDaysInMonth, bsToAd, formatBs, nepalDateBs } from "../src";
+import { adToBs, bsMonthStartAd, BS_MAX_YEAR, BS_MIN_YEAR, bsDaysInMonth, bsToAd, formatBs, nepalDateBs } from "../src";
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -62,5 +62,16 @@ describe("formatBs", () => {
   it("writes Nepali and English", () => {
     expect(formatBs({ year: 2083, month: 8, day: 13 }, "ne")).toBe("२०८३ मंसिर १३");
     expect(formatBs({ year: 2083, month: 8, day: 13 }, "en")).toBe("13 Mangsir 2083");
+  });
+});
+
+describe("bsMonthStartAd", () => {
+  it("returns the AD date of the 1st of the BS month", () => {
+    expect(bsMonthStartAd("2024-04-13")).toBe("2024-04-13"); // 1 Baisakh 2081 itself
+    expect(bsMonthStartAd("2024-05-01")).toBe("2024-04-13"); // still Baisakh 2081
+    expect(bsMonthStartAd("2024-04-12")).toBe(iso(bsToAd(2080, 12, 1))); // last day of Chaitra 2080
+  });
+  it("is null outside the calendar table", () => {
+    expect(bsMonthStartAd("1990-01-01")).toBeNull();
   });
 });
