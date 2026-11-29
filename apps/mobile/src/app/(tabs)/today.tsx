@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { errorKey } from "../../lib/errors";
 import { uiLang } from "../../lib/format";
+import { peek } from "../../lib/net";
 import { getTodaySummary, type TodaySummary } from "../../lib/today";
 import { useGarage } from "../../state/session";
 import { Button, Card, CardHeader, Fab, Note, Row, Screen } from "../../ui/kit";
@@ -24,6 +25,7 @@ export default function Today() {
     useCallback(() => {
       if (!orgId) return;
       let live = true;
+      void peek<TodaySummary>(`today:${orgId}`).then((saved) => live && saved && setSum((cur) => cur ?? saved));
       getTodaySummary(orgId)
         .then((s) => {
           if (!live) return;

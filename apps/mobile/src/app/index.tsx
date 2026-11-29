@@ -9,7 +9,7 @@ import { colors } from "../ui/theme";
 /** Start: send the user to login, garage setup or the Today tab. */
 export default function Start() {
   const { t } = useTranslation();
-  const { loading, session, memberships } = useSession();
+  const { loading, session, offlineUserId, memberships } = useSession();
 
   if (!isConfigured) {
     return (
@@ -25,7 +25,7 @@ export default function Start() {
       </View>
     );
   }
-  if (!session) return <Redirect href="/login" />;
+  if (!session && !offlineUserId) return <Redirect href="/login" />;
   if (!memberships[0]) return <Redirect href="/create-garage" />;
   return <Redirect href="/today" />;
 }

@@ -1,9 +1,10 @@
 import type { PaymentInput, PaymentMethod } from "@garage/core";
 import { supabase } from "./supabase";
+import { cached } from "./net";
 
 /** Payments and udharo. We only RECORD payments; the database enforces every rule. */
 
-export async function getMechanicsTakePayments(orgId: string): Promise<boolean> {
+async function getMechanicsTakePaymentsLive(orgId: string): Promise<boolean> {
   const { data, error } = await supabase.from("organizations").select("mechanics_take_payments").eq("id", orgId).maybeSingle();
   if (error) throw error;
   return !!data?.mechanics_take_payments;
@@ -25,7 +26,7 @@ export type Payment = {
   void_reason: string | null;
 };
 
-export async function listJobPayments(jobId: string): Promise<Payment[]> {
+async function listJobPaymentsLive(jobId: string): Promise<Payment[]> {
   const { data, error } = await supabase
     .from("payments")
     .select("id, amount_paisa, method, note, received_at, voided_at, void_reason")
@@ -59,13 +60,13 @@ export type DueRow = {
 
 export const DUES_PAGE = 20;
 
-export async function listDues(orgId: string, offset: number): Promise<DueRow[]> {
+async function listDuesLive(orgId: string, offset: number): Promise<DueRow[]> {
   const { data, error } = await supabase.rpc("list_dues", { p_org: orgId, p_limit: DUES_PAGE, p_offset: offset });
   if (error) throw error;
   return (data ?? []) as DueRow[];
 }
 
-export async function duesTotal(orgId: string): Promise<{ customers: number; due_paisa: number }> {
+async function duesTotalLive(orgId: string): Promise<{ customers: number; due_paisa: number }> {
   const { data, error } = await supabase.rpc("dues_total", { p_org: orgId });
   if (error) throw error;
   const row = (data as Array<{ customers: number; due_paisa: number }> | null)?.[0];
@@ -75,7 +76,7 @@ export async function duesTotal(orgId: string): Promise<{ customers: number; due
 export type CustomerDueJob = { id: string; number: number; balance_paisa: number; delivered_at: string };
 
 /** A customer's delivered jobs that still have a balance (their udharo). */
-export async function customerDueJobs(customerId: string): Promise<CustomerDueJob[]> {
+async function customerDueJobsLive(customerId: string): Promise<CustomerDueJob[]> {
   const { data, error } = await supabase
     .from("jobs")
     .select("id, number, balance_paisa, delivered_at")
@@ -87,3 +88,10 @@ export async function customerDueJobs(customerId: string): Promise<CustomerDueJo
   if (error) throw error;
   return (data ?? []) as CustomerDueJob[];
 }
+
+// Read through the phone's saved copy (offline: last saved answer).
+export const getMechanicsTakePayments = (orgId: string): Promise<boolean> => cached(`org.mechpay:${orgId}`, () => getMechanicsTakePaymentsLive(orgId));
+export const listJobPayments = (jobId: string): Promise<Payment[]> => cached(`job.payments:${jobId}`, () => listJobPaymentsLive(jobId));
+export const listDues = (orgId: string, offset: number): Promise<DueRow[]> => cached(`dues:${orgId}:${offset}`, () => listDuesLive(orgId, offset));
+export const duesTotal = (orgId: string): Promise<{ customers: number; due_paisa: number }> => cached(`dues.total:${orgId}`, () => duesTotalLive(orgId));
+export const customerDueJobs = (customerId: string): Promise<CustomerDueJob[]> => cached(`customer.dues:${customerId}`, () => customerDueJobsLive(customerId));

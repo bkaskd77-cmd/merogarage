@@ -66,7 +66,12 @@ export default function JobCard() {
 
   const reload = useCallback(async () => {
     try {
-      const [j, l, e, link] = await Promise.all([getJob(id), getJobLines(id), getJobEvents(id), hasActiveLink(id)]);
+      const [j, l, e, link] = await Promise.all([
+        getJob(id),
+        getJobLines(id),
+        getJobEvents(id).catch(() => []),
+        hasActiveLink(id).catch(() => false),
+      ]);
       setJob(j);
       setLines(l);
       setEvents(e);

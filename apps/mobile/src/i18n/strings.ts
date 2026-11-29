@@ -231,6 +231,12 @@ export const ne = {
     sendReminders: "आजका रिमाइन्डर पठाउनुहोस् ({{n}})",
     noReminders: "आज पठाउनुपर्ने रिमाइन्डर छैन।",
   },
+  offline: {
+    banner: "इन्टरनेट छैन · फोनमा सेभ भएको डाटा",
+    justNow: "भर्खरको",
+    minutes: "{{n}} मिनेट अघिको",
+    hours: "{{n}} घण्टा अघिको",
+  },
   date: { year: "साल", month: "महिना", day: "गते", prevYear: "अघिल्लो साल", nextYear: "अर्को साल" },
   settings: {
     title: "ग्यारेज सेटिङ",
@@ -523,6 +529,12 @@ export const en: Shape<typeof ne> = {
     dues: "Udharo due · {{n}} customers",
     sendReminders: "Send today's reminders ({{n}})",
     noReminders: "No reminders to send today.",
+  },
+  offline: {
+    banner: "No internet · showing data saved on this phone",
+    justNow: "just now",
+    minutes: "from {{n}} min ago",
+    hours: "from {{n}} h ago",
   },
   date: { year: "Year", month: "Month", day: "Day", prevYear: "Previous year", nextYear: "Next year" },
   settings: {

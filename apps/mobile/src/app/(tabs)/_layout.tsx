@@ -11,7 +11,7 @@ import { colors, fonts } from "../../ui/theme";
 export default function TabsLayout() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const { loading, session, memberships } = useSession();
+  const { loading, session, offlineUserId, memberships } = useSession();
 
   if (loading) {
     return (
@@ -20,7 +20,7 @@ export default function TabsLayout() {
       </View>
     );
   }
-  if (!session) return <Redirect href="/login" />;
+  if (!session && !offlineUserId) return <Redirect href="/login" />;
   if (!memberships[0]) return <Redirect href="/create-garage" />;
 
   return (

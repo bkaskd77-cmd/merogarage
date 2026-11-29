@@ -1,5 +1,6 @@
 import { OPEN_STATUSES, type JobLineInput, type VehicleAttributes, type JobStatus, type LineKind, type NewJobInput, type Role } from "@garage/core";
 import { supabase } from "./supabase";
+import { cached } from "./net";
 
 /** Data access for job cards. The database enforces every rule (RLS, triggers); this file only calls it. */
 
@@ -18,7 +19,7 @@ export type JobListRow = {
   customer: { name: string } | null;
 };
 
-export async function listOpenJobs(orgId: string): Promise<JobListRow[]> {
+async function listOpenJobsLive(orgId: string): Promise<JobListRow[]> {
   const { data, error } = await supabase
     .from("jobs")
     .select("id, number, status, complaint, promised_at, total_paisa, estimate_version, approved_version, approved_at, call_requested_at, asset:assets(identifier_key), customer:customers(name)")
@@ -32,7 +33,7 @@ export async function listOpenJobs(orgId: string): Promise<JobListRow[]> {
 
 export type VehicleJobRow = { id: string; number: number; status: JobStatus; complaint: string; total_paisa: number; created_at: string };
 
-export async function listVehicleJobs(assetId: string): Promise<VehicleJobRow[]> {
+async function listVehicleJobsLive(assetId: string): Promise<VehicleJobRow[]> {
   const { data, error } = await supabase
     .from("jobs")
     .select("id, number, status, complaint, total_paisa, created_at")
@@ -69,7 +70,7 @@ export type Job = {
   customer: { id: string; name: string; phone: string } | null;
 };
 
-export async function getJob(id: string): Promise<Job | null> {
+async function getJobLive(id: string): Promise<Job | null> {
   const { data, error } = await supabase
     .from("jobs")
     .select(
@@ -96,7 +97,7 @@ export type JobLine = {
   line_total_paisa: number;
 };
 
-export async function getJobLines(jobId: string): Promise<JobLine[]> {
+async function getJobLinesLive(jobId: string): Promise<JobLine[]> {
   const { data, error } = await supabase
     .from("job_lines")
     .select("id, kind, description, qty, unit_price_paisa, line_total_paisa")
@@ -109,7 +110,7 @@ export async function getJobLines(jobId: string): Promise<JobLine[]> {
 
 export type JobEvent = { id: number; kind: "status" | "approval" | "call_request"; status: JobStatus | null; detail: { method?: string } | null; at: string };
 
-export async function getJobEvents(jobId: string): Promise<JobEvent[]> {
+async function getJobEventsLive(jobId: string): Promise<JobEvent[]> {
   const { data, error } = await supabase
     .from("job_events")
     .select("id, kind, status, detail, at")
@@ -196,7 +197,7 @@ export async function suggestLines(orgId: string, q: string): Promise<Suggestion
 
 export type Staff = { user_id: string; role: Role; display_name: string | null };
 
-export async function listStaff(orgId: string): Promise<Staff[]> {
+async function listStaffLive(orgId: string): Promise<Staff[]> {
   const { data, error } = await supabase
     .from("members")
     .select("user_id, role, display_name")
@@ -220,7 +221,7 @@ export async function shareJobLink(jobId: string): Promise<string> {
   return data as string;
 }
 
-export async function hasActiveLink(jobId: string): Promise<boolean> {
+async function hasActiveLinkLive(jobId: string): Promise<boolean> {
   const { data, error } = await supabase.from("job_links").select("id").eq("job_id", jobId).is("revoked_at", null).limit(1);
   if (error) throw error;
   return (data ?? []).length > 0;
@@ -229,4 +230,27 @@ export async function hasActiveLink(jobId: string): Promise<boolean> {
 export async function stopSharing(jobId: string) {
   const { error } = await supabase.rpc("stop_sharing_job", { p_job: jobId });
   if (error) throw error;
+}
+
+// Read through the phone's saved copy (offline: last saved answer).
+export const listOpenJobs = (orgId: string): Promise<JobListRow[]> => cached(`jobs.open:${orgId}`, () => listOpenJobsLive(orgId));
+export const listVehicleJobs = (assetId: string): Promise<VehicleJobRow[]> => cached(`vehicle.jobs:${assetId}`, () => listVehicleJobsLive(assetId));
+export const getJob = (id: string): Promise<Job | null> => cached(`job:${id}`, () => getJobLive(id));
+export const getJobLines = (jobId: string): Promise<JobLine[]> => cached(`job.lines:${jobId}`, () => getJobLinesLive(jobId));
+export const getJobEvents = (jobId: string): Promise<JobEvent[]> => cached(`job.events:${jobId}`, () => getJobEventsLive(jobId));
+export const listStaff = (orgId: string): Promise<Staff[]> => cached(`staff:${orgId}`, () => listStaffLive(orgId));
+export const hasActiveLink = (jobId: string): Promise<boolean> => cached(`job.link:${jobId}`, () => hasActiveLinkLive(jobId));
+
+let lastPrefetch = 0;
+/** Save the open jobs' details on the phone (at most every 15 minutes) so they open without internet. */
+export async function prefetchJobs(rows: ReadonlyArray<{ id: string }>) {
+  if (Date.now() - lastPrefetch < 15 * 60_000) return;
+  lastPrefetch = Date.now();
+  for (const r of rows.slice(0, 20)) {
+    try {
+      await Promise.all([getJob(r.id), getJobLines(r.id)]);
+    } catch {
+      return; // offline or a problem: try again next time
+    }
+  }
 }

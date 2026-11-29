@@ -1,6 +1,6 @@
 # Step 6 spec: Today screen, offline jobs, speed pass
 
-Owner: Claude (PM/architect) · Reviewer/approver: you · Status: **Part A built, in review** (Parts B–D next) · 29 Nov 2026
+Owner: Claude (PM/architect) · Reviewer/approver: you · Status: **Part A merged; Part B built, in review** (C–D next) · 29 Nov 2026
 Pains solved: the owner doesn't know today's income or what is waiting; internet in workshops is patchy, so the app must keep working without it (see `mvp.md`, `BUILD-PLAN.md`).
 
 ## 1. Goal
@@ -43,7 +43,7 @@ How it works:
 
 ## 6. Build parts (4 parts, each reviewed, then merged)
 - **A:** Today screen + `today_summary`.
-- **B:** Local copy and instant start (read offline).
+- **B:** Local copy and instant start (read offline). Built as: every screen's data is saved on the phone (expo-sqlite, app-private, max ~600 entries / 30 days); no internet → the saved copy plus a yellow bar "इन्टरनेट छैन · फोनमा सेभ भएको डाटा · N मिनेट अघिको"; Today and Jobs show the saved copy at once; the 20 newest open jobs are saved in full every 15 minutes; offline search looks through saved recent vehicles; the app opens offline even when the login needs refreshing (garages saved on the phone); requests give up after 12 s (photo uploads excluded); signed photo links are never saved; everything is wiped at sign-out or when another user signs in. Not encrypted beyond the phone's own storage encryption.
 - **C:** Offline changes: queue, sync, "couldn't sync" list, new vehicles offline.
 - **D:** Speed pass on a cheap phone, with measurements.
 

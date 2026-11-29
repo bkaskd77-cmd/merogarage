@@ -1,6 +1,9 @@
-import type { Session } from "@supabase/supabase-js";
+import { isAuthRetryableFetchError, type Session } from "@supabase/supabase-js";
 import type { Role } from "@garage/core";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { clearCache, readIdentity, rememberIdentity, setCacheOwner } from "../lib/cache";
+import { markOffline } from "../lib/net";
+import { isNetworkError } from "../lib/offline-core";
 import { supabase } from "../lib/supabase";
 
 export type Membership = { orgId: string; orgName: string; role: Role };
@@ -8,6 +11,8 @@ export type Membership = { orgId: string; orgName: string; role: Role };
 type SessionState = {
   loading: boolean;
   session: Session | null;
+  /** Signed in earlier on this phone but offline right now (the login refreshes when the internet is back). */
+  offlineUserId: string | null;
   memberships: Membership[];
   /** Re-read memberships (after login, accepting invites or creating a garage). */
   refresh: () => Promise<void>;
@@ -35,30 +40,74 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [session, setSession] = useState<Session | null>(null);
   const [memberships, setMemberships] = useState<Membership[]>([]);
+  const [offlineUserId, setOfflineUserId] = useState<string | null>(null);
+  const wasOffline = useRef(false);
+
+  /** Open with the garages saved on this phone when the internet is down. */
+  const openSaved = useCallback(async (userId: string | null): Promise<boolean> => {
+    const saved = await readIdentity();
+    if (!saved || (userId && saved.userId !== userId)) return false;
+    await setCacheOwner(saved.userId);
+    setMemberships(saved.memberships);
+    if (!userId) setOfflineUserId(saved.userId);
+    wasOffline.current = true;
+    markOffline(null);
+    return true;
+  }, []);
 
   const refresh = useCallback(async () => {
-    const { data } = await supabase.auth.getSession();
-    setSession(data.session);
-    setMemberships(data.session ? await loadMemberships(data.session.user.id) : []);
-  }, []);
+    const { data, error } = await supabase.auth.getSession();
+    if (data.session) {
+      const userId = data.session.user.id;
+      setSession(data.session);
+      setOfflineUserId(null);
+      try {
+        const list = await loadMemberships(userId);
+        setMemberships(list);
+        wasOffline.current = false;
+        await rememberIdentity({ userId, memberships: list });
+      } catch (e) {
+        if (!isNetworkError(e) || !(await openSaved(userId))) throw e;
+      }
+      return;
+    }
+    // Offline and the login needs refreshing: keep working with what is saved on this phone.
+    if (error && isAuthRetryableFetchError(error) && (await openSaved(null))) return;
+    setSession(null);
+    setMemberships([]);
+  }, [openSaved]);
 
   useEffect(() => {
     refresh()
       .catch(() => setMemberships([]))
       .finally(() => setLoading(false));
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
-      setSession(s);
-      if (!s) setMemberships([]);
+    const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
+      if (s) {
+        setSession(s);
+        setOfflineUserId(null);
+        // Back online after an offline start: read the garages fresh (outside this callback).
+        if (wasOffline.current) setTimeout(() => void refresh().catch(() => undefined), 0);
+      } else if (event === "SIGNED_OUT") {
+        setSession(null);
+        setOfflineUserId(null);
+        setMemberships([]);
+        void clearCache();
+      }
     });
     return () => sub.subscription.unsubscribe();
   }, [refresh]);
 
   const signOut = useCallback(async () => {
+    await clearCache(); // nothing of the garage stays on the phone
     await supabase.auth.signOut();
+    setOfflineUserId(null);
     setMemberships([]);
   }, []);
 
-  const value = useMemo(() => ({ loading, session, memberships, refresh, signOut }), [loading, session, memberships, refresh, signOut]);
+  const value = useMemo(
+    () => ({ loading, session, offlineUserId, memberships, refresh, signOut }),
+    [loading, session, offlineUserId, memberships, refresh, signOut],
+  );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

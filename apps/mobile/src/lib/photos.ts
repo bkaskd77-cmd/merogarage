@@ -12,6 +12,7 @@ import {
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { supabase } from "./supabase";
+import { cached } from "./net";
 
 /** Job photos: pick → shrink on the phone (about 300 KB) → private bucket → short-lived signed links. */
 
@@ -20,7 +21,7 @@ const SIGNED_URL_SECONDS = 600;
 
 export type JobPhoto = { id: string; storage_path: string; kind: PhotoKind; created_at: string; url: string | null };
 
-export async function listJobPhotos(jobId: string): Promise<JobPhoto[]> {
+async function listJobPhotosLive(jobId: string): Promise<JobPhoto[]> {
   const { data, error } = await supabase
     .from("job_photos")
     .select("id, storage_path, kind, created_at")
@@ -100,3 +101,6 @@ export async function deleteJobPhoto(photo: Pick<JobPhoto, "id" | "storage_path"
   const { error } = await supabase.from("job_photos").delete().eq("id", photo.id);
   if (error) throw error;
 }
+
+// Read through the phone's saved copy (offline: last saved answer).
+export const listJobPhotos = (jobId: string): Promise<JobPhoto[]> => cached(`job.photos:${jobId}`, () => listJobPhotosLive(jobId), (rows) => rows.map((r) => ({ ...r, url: null })));

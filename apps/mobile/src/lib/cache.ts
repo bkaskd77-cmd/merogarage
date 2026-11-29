@@ -1,0 +1,103 @@
+import * as SQLite from "expo-sqlite";
+import type { Membership } from "../state/session";
+import { keysToPrune } from "./offline-core";
+
+/**
+ * The phone's saved copy (Step 6B): last server answers, so the app opens at once and can be read offline.
+ * App-private storage, one user at a time, wiped at sign-out. No secrets here (the login session stays in
+ * secure storage). A cache failure never breaks the app: reads return null, writes are skipped.
+ */
+
+const MAX_ROWS = 600;
+const MAX_AGE_MS = 30 * 86_400_000;
+
+let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
+let owner: string | null = null;
+let writes = 0;
+
+function db(): Promise<SQLite.SQLiteDatabase> {
+  dbPromise ??= SQLite.openDatabaseAsync("merogarage-cache.db").then(async (d) => {
+    await d.execAsync(
+      "PRAGMA journal_mode = WAL;" +
+        "CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL, saved_at INTEGER NOT NULL);" +
+        "CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);",
+    );
+    return d;
+  });
+  return dbPromise;
+}
+
+/** The saved copy belongs to one user; if someone else signs in on this phone, it is wiped first. */
+export async function setCacheOwner(userId: string): Promise<void> {
+  try {
+    const d = await db();
+    const row = await d.getFirstAsync<{ value: string }>("SELECT value FROM meta WHERE key = 'owner'");
+    if (row && row.value !== userId) await d.execAsync("DELETE FROM kv; DELETE FROM meta;");
+    await d.runAsync("INSERT OR REPLACE INTO meta (key, value) VALUES ('owner', ?)", userId);
+    owner = userId;
+  } catch {
+    owner = null;
+  }
+}
+
+export async function cacheGet<T>(key: string): Promise<{ value: T; savedAt: number } | null> {
+  if (!owner) return null;
+  try {
+    const d = await db();
+    const row = await d.getFirstAsync<{ value: string; saved_at: number }>("SELECT value, saved_at FROM kv WHERE key = ?", key);
+    return row ? { value: JSON.parse(row.value) as T, savedAt: row.saved_at } : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function cacheSet(key: string, value: unknown): Promise<void> {
+  if (!owner) return;
+  try {
+    const d = await db();
+    await d.runAsync("INSERT OR REPLACE INTO kv (key, value, saved_at) VALUES (?, ?, ?)", key, JSON.stringify(value), Date.now());
+    if (++writes % 25 === 0) await prune(d);
+  } catch {
+    // skip: the next successful load saves it again
+  }
+}
+
+async function prune(d: SQLite.SQLiteDatabase) {
+  const rows = await d.getAllAsync<{ key: string; saved_at: number }>("SELECT key, saved_at FROM kv");
+  const drop = keysToPrune(rows.map((r) => ({ key: r.key, savedAt: r.saved_at })), MAX_ROWS, Date.now(), MAX_AGE_MS);
+  for (const k of drop) await d.runAsync("DELETE FROM kv WHERE key = ?", k);
+}
+
+/** Who was signed in and their garages, so the app can open offline. */
+export type Identity = { userId: string; memberships: Membership[] };
+
+export async function rememberIdentity(identity: Identity): Promise<void> {
+  await setCacheOwner(identity.userId);
+  try {
+    const d = await db();
+    await d.runAsync("INSERT OR REPLACE INTO meta (key, value) VALUES ('identity', ?)", JSON.stringify(identity));
+  } catch {
+    // offline start just won't be available
+  }
+}
+
+export async function readIdentity(): Promise<Identity | null> {
+  try {
+    const d = await db();
+    const row = await d.getFirstAsync<{ value: string }>("SELECT value FROM meta WHERE key = 'identity'");
+    return row ? (JSON.parse(row.value) as Identity) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Sign-out: nothing of this garage stays on the phone. */
+export async function clearCache(): Promise<void> {
+  owner = null;
+  try {
+    const d = await db();
+    await d.execAsync("DELETE FROM kv; DELETE FROM meta;");
+  } catch {
+    // nothing to clear
+  }
+}

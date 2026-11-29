@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { useNet } from "../lib/net";
 import { Icon, type IconName } from "./icons";
 import { colors as theme, fonts, radius } from "./theme";
 
@@ -43,6 +44,7 @@ export function Screen({ title, subtitle, back, right, fab, onBack, children }: 
           {right}
         </View>
       ) : null}
+      <OfflineBar />
       <ScrollView
         contentContainerStyle={[s.container, { paddingBottom: (fab ? 96 : 24) + insets.bottom }]}
         keyboardShouldPersistTaps="handled"
@@ -295,6 +297,22 @@ export function BrandHeader({ name, tagline }: { name: string; tagline: string }
   );
 }
 
+/** Shown while the app works from the phone's saved copy. */
+function OfflineBar() {
+  const { t } = useTranslation();
+  const net = useNet();
+  if (!net.offline) return null;
+  const mins = net.savedAt ? Math.max(0, Math.round((Date.now() - net.savedAt) / 60_000)) : null;
+  return (
+    <View style={s.offline} accessibilityRole="alert">
+      <Text style={s.offlineText}>
+        {t("offline.banner")}
+        {mins !== null ? ` · ${mins < 1 ? t("offline.justNow") : mins < 120 ? t("offline.minutes", { n: mins }) : t("offline.hours", { n: Math.round(mins / 60) })}` : ""}
+      </Text>
+    </View>
+  );
+}
+
 /** Normal readable text (16 px), e.g. the customer's complaint. */
 export function Body({ children }: { children: ReactNode }) {
   return <Text style={s.body}>{children}</Text>;
@@ -385,6 +403,8 @@ const s = StyleSheet.create({
   heading: { fontFamily: fonts.bold, fontSize: 17, color: theme.text, marginTop: 8 },
   note: { fontFamily: fonts.regular, fontSize: 15, color: theme.muted, lineHeight: 22 },
   body: { fontFamily: fonts.regular, fontSize: 16, color: theme.text, lineHeight: 23 },
+  offline: { backgroundColor: theme.warnBg, paddingHorizontal: 16, paddingVertical: 6 },
+  offlineText: { fontFamily: fonts.semibold, fontSize: 13, color: theme.warn },
   brand: { alignItems: "center", gap: 6, paddingTop: 40, paddingBottom: 12 },
   brandMark: { width: 72, height: 72, borderRadius: 22, backgroundColor: theme.primary, alignItems: "center", justifyContent: "center", marginBottom: 6 },
   brandName: { fontFamily: fonts.bold, fontSize: 30, color: theme.text },

@@ -5,7 +5,8 @@ import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { errorKey } from "../lib/errors";
 import { plateText, relTime, uiLang } from "../lib/format";
-import { approvalState, callPending, listOpenJobs, type JobListRow } from "../lib/jobs";
+import { approvalState, callPending, listOpenJobs, prefetchJobs, type JobListRow } from "../lib/jobs";
+import { peek } from "../lib/net";
 import { duesTotal } from "../lib/payments";
 import { remindersDueCount } from "../lib/reminders";
 import type { Membership } from "../state/session";
@@ -25,6 +26,7 @@ export function JobsTab({ garage }: { garage: Membership }) {
   useFocusEffect(
     useCallback(() => {
       let live = true;
+      void peek<JobListRow[]>(`jobs.open:${garage.orgId}`).then((saved) => live && saved && setRows((cur) => cur ?? saved));
       duesTotal(garage.orgId)
         .then((d) => live && setDues(d))
         .catch(() => live && setDues(null));
@@ -36,6 +38,7 @@ export function JobsTab({ garage }: { garage: Membership }) {
           if (!live) return;
           setRows(r);
           setError(null);
+          void prefetchJobs(r);
         })
         .catch((e) => live && setError(t(errorKey(e))));
       return () => {

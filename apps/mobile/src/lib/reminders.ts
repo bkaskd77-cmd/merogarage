@@ -1,5 +1,6 @@
 import { DEFAULT_SERVICE_DAYS, type ReminderKind, type SendChannel, type ServiceDays, type VehicleDateKind } from "@garage/core";
 import { supabase } from "./supabase";
+import { cached } from "./net";
 
 /** Reminders (Step 5). Free now: the garage sends from its own phone. The database enforces every rule. */
 
@@ -18,19 +19,19 @@ export type ReminderRow = {
 
 export const REMINDERS_PAGE = 50;
 
-export async function listReminders(orgId: string, offset = 0): Promise<ReminderRow[]> {
+async function listRemindersLive(orgId: string, offset = 0): Promise<ReminderRow[]> {
   const { data, error } = await supabase.rpc("list_reminders", { p_org: orgId, p_limit: REMINDERS_PAGE, p_offset: offset });
   if (error) throw error;
   return (data ?? []) as ReminderRow[];
 }
 
-export async function remindersDueCount(orgId: string): Promise<number> {
+async function remindersDueCountLive(orgId: string): Promise<number> {
   const { data, error } = await supabase.rpc("reminders_due_count", { p_org: orgId });
   if (error) throw error;
   return (data as number | null) ?? 0;
 }
 
-export async function reminderStats(orgId: string): Promise<{ sent: number; came_back: number }> {
+async function reminderStatsLive(orgId: string): Promise<{ sent: number; came_back: number }> {
   const { data, error } = await supabase.rpc("reminder_stats", { p_org: orgId, p_days: 30 });
   if (error) throw error;
   const row = (data as Array<{ sent: number; came_back: number }> | null)?.[0];
@@ -43,13 +44,13 @@ export async function markReminder(id: string, action: "sent" | "snooze" | "skip
 }
 
 /** The garage's name and phone, for the message. */
-export async function getGarageContact(orgId: string): Promise<{ name: string; phone: string }> {
+async function getGarageContactLive(orgId: string): Promise<{ name: string; phone: string }> {
   const { data, error } = await supabase.from("organizations").select("name, phone").eq("id", orgId).single();
   if (error) throw error;
   return data as { name: string; phone: string };
 }
 
-export async function getServiceDays(orgId: string): Promise<ServiceDays> {
+async function getServiceDaysLive(orgId: string): Promise<ServiceDays> {
   const { data, error } = await supabase.from("reminder_settings").select("service_days").eq("org_id", orgId).maybeSingle();
   if (error) throw error;
   return { ...DEFAULT_SERVICE_DAYS, ...((data?.service_days as Partial<ServiceDays> | undefined) ?? {}) };
@@ -63,7 +64,7 @@ export async function saveServiceDays(orgId: string, days: ServiceDays) {
 
 export type VehicleReminder = { id: string; kind: ReminderKind; due_on: string; remind_on: string; note: string | null };
 
-export async function listVehicleReminders(assetId: string): Promise<VehicleReminder[]> {
+async function listVehicleRemindersLive(assetId: string): Promise<VehicleReminder[]> {
   const { data, error } = await supabase
     .from("reminders")
     .select("id, kind, due_on, remind_on, note")
@@ -81,7 +82,7 @@ export async function setServiceReminder(assetId: string, days: number | null) {
   if (error) throw error;
 }
 
-export async function getVehicleConsent(customerId: string): Promise<boolean> {
+async function getVehicleConsentLive(customerId: string): Promise<boolean> {
   const { data, error } = await supabase
     .from("consents")
     .select("id")
@@ -103,3 +104,12 @@ export async function addCustomReminder(orgId: string, assetId: string, dueOn: s
   const { error } = await supabase.from("reminders").insert({ org_id: orgId, asset_id: assetId, kind: "custom", due_on: dueOn, note });
   if (error) throw error;
 }
+
+// Read through the phone's saved copy (offline: last saved answer).
+export const listReminders = (orgId: string, offset = 0): Promise<ReminderRow[]> => cached(`reminders:${orgId}:${offset}`, () => listRemindersLive(orgId, offset));
+export const remindersDueCount = (orgId: string): Promise<number> => cached(`reminders.count:${orgId}`, () => remindersDueCountLive(orgId));
+export const reminderStats = (orgId: string): Promise<{ sent: number; came_back: number }> => cached(`reminders.stats:${orgId}`, () => reminderStatsLive(orgId));
+export const getGarageContact = (orgId: string): Promise<{ name: string; phone: string }> => cached(`org.contact:${orgId}`, () => getGarageContactLive(orgId));
+export const getServiceDays = (orgId: string): Promise<ServiceDays> => cached(`reminders.days:${orgId}`, () => getServiceDaysLive(orgId));
+export const listVehicleReminders = (assetId: string): Promise<VehicleReminder[]> => cached(`vehicle.reminders:${assetId}`, () => listVehicleRemindersLive(assetId));
+export const getVehicleConsent = (customerId: string): Promise<boolean> => cached(`customer.consent:${customerId}`, () => getVehicleConsentLive(customerId));

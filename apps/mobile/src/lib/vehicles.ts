@@ -1,5 +1,8 @@
 import type { AddVehicleInput, VehicleAttributes } from "@garage/core";
 import { supabase } from "./supabase";
+import { cacheGet } from "./cache";
+import { cached, markOffline } from "./net";
+import { filterVehicles, isNetworkError } from "./offline-core";
 
 /** Data access for Step 2. The database enforces every rule (RLS, triggers); this file only calls it. */
 
@@ -15,7 +18,7 @@ export type VehicleRow = {
   customer_phone: string;
 };
 
-export async function searchVehicles(orgId: string, q: string, offset: number): Promise<VehicleRow[]> {
+async function searchVehiclesLive(orgId: string, q: string, offset: number): Promise<VehicleRow[]> {
   const { data, error } = await supabase.rpc("search_assets", { p_org: orgId, p_q: q, p_limit: PAGE_SIZE, p_offset: offset });
   if (error) throw error;
   return (data ?? []) as VehicleRow[];
@@ -58,7 +61,7 @@ export type Vehicle = {
   customer: { id: string; name: string; phone: string } | null;
 };
 
-export async function getVehicle(id: string): Promise<Vehicle | null> {
+async function getVehicleLive(id: string): Promise<Vehicle | null> {
   const { data, error } = await supabase
     .from("assets")
     .select("id, identifier_raw, identifier_key, attributes, notes, customer:customers(id, name, phone)")
@@ -93,7 +96,7 @@ export type Customer = {
   consents: Array<{ scope: string; revoked_at: string | null }>;
 };
 
-export async function getCustomer(id: string): Promise<Customer | null> {
+async function getCustomerLive(id: string): Promise<Customer | null> {
   const { data, error } = await supabase
     .from("customers")
     .select("id, name, phone, notes, vehicles:assets(id, identifier_key, attributes, archived_at), consents(scope, revoked_at)")
@@ -123,4 +126,23 @@ export async function archiveCustomer(id: string) {
 export async function setReminderConsent(customerId: string, granted: boolean) {
   const { error } = await supabase.rpc("set_reminder_consent", { p_customer: customerId, p_granted: granted });
   if (error) throw error;
+}
+
+// Read through the phone's saved copy (offline: last saved answer).
+export const getVehicle = (id: string): Promise<Vehicle | null> => cached(`vehicle:${id}`, () => getVehicleLive(id));
+export const getCustomer = (id: string): Promise<Customer | null> => cached(`customer:${id}`, () => getCustomerLive(id));
+
+/** Recent vehicles are saved on the phone; offline, a search looks through those. */
+export async function searchVehicles(orgId: string, q: string, offset: number): Promise<VehicleRow[]> {
+  const key = `vehicles.recent:${orgId}`;
+  if (!q.trim() && offset === 0) return cached(key, () => searchVehiclesLive(orgId, q, offset));
+  try {
+    return await searchVehiclesLive(orgId, q, offset);
+  } catch (e) {
+    if (!isNetworkError(e) || offset > 0) throw e;
+    const hit = await cacheGet<VehicleRow[]>(key);
+    markOffline(hit?.savedAt ?? null);
+    if (!hit) throw e;
+    return filterVehicles(hit.value, q);
+  }
 }
