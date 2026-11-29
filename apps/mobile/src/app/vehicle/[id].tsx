@@ -1,8 +1,16 @@
 import {
+  addDays,
   adToBs,
   can,
+  customDateOk,
+  customReminderSchema,
   formatBs,
   formatNpr,
+  nepalToday,
+  vehicleDateGetsReminder,
+  vehicleDateKey,
+  vehicleDateOk,
+  type VehicleDateKind,
   FUELS,
   isRecognizedPlate,
   nepalMobileSchema,
@@ -20,12 +28,21 @@ import { ActivityIndicator, Alert, Linking } from "react-native";
 import { errorKey } from "../../lib/errors";
 import { nationalPhone, plateText, relTime, uiLang, vehicleLine } from "../../lib/format";
 import { listVehicleJobs, type VehicleJobRow } from "../../lib/jobs";
-import { getVehicleConsent, listVehicleReminders, setServiceReminder, type VehicleReminder } from "../../lib/reminders";
+import {
+  addCustomReminder,
+  getVehicleConsent,
+  listVehicleReminders,
+  markReminder,
+  setServiceReminder,
+  setVehicleDate,
+  type VehicleReminder,
+} from "../../lib/reminders";
 import { archiveVehicle, changeOwner, getVehicle, updateVehicle, type Vehicle } from "../../lib/vehicles";
 import { useGarage } from "../../state/session";
-import { Button, Card, CardHeader, Choices, Field, IconButton, LineRow, Note, Row, Screen } from "../../ui/kit";
+import { BsDatePicker } from "../../ui/BsDatePicker";
+import { Button, Card, CardHeader, Choices, Field, IconButton, LineRow, Note, Screen } from "../../ui/kit";
 
-type Mode = "view" | "edit" | "owner";
+type Mode = "view" | "edit" | "owner" | VehicleDateKind | "custom";
 
 export default function VehiclePage() {
   const { t, i18n } = useTranslation();
@@ -74,10 +91,30 @@ export default function VehiclePage() {
   };
   if (mode === "edit") return <EditVehicle v={v} onDone={done} />;
   if (mode === "owner") return <ChangeOwner v={v} onDone={done} />;
+  if (mode === "bluebook" || mode === "insurance") return <EditVehicleDate v={v} kind={mode} onDone={done} />;
+  if (mode === "custom" && garage) return <AddCustomReminder v={v} orgId={garage.orgId} onDone={done} />;
 
   const canArchive = !!garage && can(garage.role, "customer.archive");
   const num = (n: number) => (lang === "ne" ? toNepaliDigits(String(n)) : String(n));
   const service = rems.find((r) => r.kind === "service");
+  const customs = rems.filter((r) => r.kind === "custom");
+  const dateText = (iso: string | null | undefined) => {
+    const bs = iso ? adToBs(iso) : null;
+    return bs ? formatBs(bs, lang) : t("reminders.notSet");
+  };
+  const removeCustom = (r: VehicleReminder) =>
+    Alert.alert(t("reminders.removeCustom"), r.note ?? "", [
+      { text: t("common.cancel"), style: "cancel" },
+      {
+        text: t("common.yes"),
+        style: "destructive",
+        onPress: () => {
+          markReminder(r.id, "skip")
+            .then(() => setRems((list) => list.filter((x) => x.id !== r.id)))
+            .catch((e) => setError(t(errorKey(e))));
+        },
+      },
+    ]);
   const serviceBs = service ? adToBs(service.remind_on) : null;
   const changeService = async (days: number | null) => {
     setError(null);
@@ -135,8 +172,13 @@ export default function VehiclePage() {
         </Card>
       ) : null}
       <Card>
-        <CardHeader title={t("reminders.settingsTitle")} action={{ label: t("reminders.change"), onPress: () => setPickService(!pickService) }} />
-        <Row label={t("reminders.nextService")} value={serviceBs ? formatBs(serviceBs, lang) : t("reminders.notSet")} />
+        <CardHeader title={t("reminders.cardTitle")} action={{ label: t("reminders.addCustom"), onPress: () => setMode("custom") }} />
+        <LineRow
+          title={t("reminders.nextService")}
+          subtitle={serviceBs ? formatBs(serviceBs, lang) : t("reminders.notSet")}
+          amount={t("reminders.change")}
+          onPress={() => setPickService(!pickService)}
+        />
         {pickService ? (
           <>
             <Choices
@@ -148,6 +190,11 @@ export default function VehiclePage() {
             {service ? <Button variant="link" title={t("reminders.remove")} onPress={() => void changeService(null)} /> : null}
           </>
         ) : null}
+        <LineRow title={t("reminders.bluebookDate")} subtitle={dateText(v.attributes.bluebook_expiry)} amount="›" onPress={() => setMode("bluebook")} />
+        <LineRow title={t("reminders.insuranceDate")} subtitle={dateText(v.attributes.insurance_expiry)} amount="›" onPress={() => setMode("insurance")} />
+        {customs.map((r) => (
+          <LineRow key={r.id} title={r.note ?? t("reminders.kinds.custom")} subtitle={dateText(r.remind_on)} amount="✕" onPress={() => removeCustom(r)} />
+        ))}
         {consent === false ? <Note tone="warn">{t("reminders.noConsent")}</Note> : null}
       </Card>
       <Card>
@@ -240,6 +287,86 @@ function ChangeOwner({ v, onDone }: { v: Vehicle; onDone: () => void }) {
       <Field label={t("customer.name")} value={name} onChangeText={setName} maxLength={80} />
       {error ? <Note tone="danger">{error}</Note> : null}
       <Button title={t("common.save")} onPress={save} busy={busy} />
+    </Screen>
+  );
+}
+
+/** Bluebook renewal or insurance end date (BS picker). The reminder comes 7 days before. */
+function EditVehicleDate({ v, kind, onDone }: { v: Vehicle; kind: VehicleDateKind; onDone: () => void }) {
+  const { t, i18n } = useTranslation();
+  const lang = uiLang(i18n.language);
+  const current = v.attributes[vehicleDateKey(kind)] ?? null;
+  const [date, setDate] = useState<string>(current ?? nepalToday());
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const save = async (value: string | null) => {
+    if (value && !vehicleDateOk(value)) {
+      setError(t("errors.due_invalid"));
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await setVehicleDate(v.id, kind, value);
+      onDone();
+    } catch (e) {
+      setError(t(errorKey(e)));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Screen title={t(kind === "bluebook" ? "reminders.bluebookDate" : "reminders.insuranceDate")} subtitle={plateText(v.identifier_key, lang)} onBack={onDone}>
+      <Card>
+        <BsDatePicker value={date} onChange={setDate} lang={lang} />
+      </Card>
+      <Note tone={vehicleDateGetsReminder(date) ? "muted" : "warn"}>{t(vehicleDateGetsReminder(date) ? "reminders.dateLead" : "reminders.datePast")}</Note>
+      {error ? <Note tone="danger">{error}</Note> : null}
+      <Button title={t("common.save")} onPress={() => void save(date)} busy={busy} />
+      {current ? <Button variant="link" title={t("reminders.removeDate")} onPress={() => void save(null)} /> : null}
+    </Screen>
+  );
+}
+
+/** A reminder the garage writes itself ("check brakes again"), with a BS date. */
+function AddCustomReminder({ v, orgId, onDone }: { v: Vehicle; orgId: string; onDone: () => void }) {
+  const { t, i18n } = useTranslation();
+  const lang = uiLang(i18n.language);
+  const [note, setNote] = useState("");
+  const [date, setDate] = useState<string>(addDays(nepalToday(), 30));
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const save = async () => {
+    const p = customReminderSchema.safeParse({ note, dueOn: date });
+    if (!p.success) {
+      setError(t(`errors.${p.error.issues[0]?.message ?? "generic"}`));
+      return;
+    }
+    if (!customDateOk(p.data.dueOn)) {
+      setError(t("errors.due_invalid"));
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await addCustomReminder(orgId, v.id, p.data.dueOn, p.data.note);
+      onDone();
+    } catch (e) {
+      setError(t(errorKey(e)));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Screen title={t("reminders.customTitle")} subtitle={plateText(v.identifier_key, lang)} onBack={onDone}>
+      <Field label={t("reminders.customNote")} placeholder={t("reminders.customPlaceholder")} value={note} onChangeText={setNote} maxLength={120} />
+      <Card>
+        <BsDatePicker value={date} onChange={setDate} lang={lang} />
+      </Card>
+      {error ? <Note tone="danger">{error}</Note> : null}
+      <Button title={t("common.save")} onPress={() => void save()} busy={busy} />
     </Screen>
   );
 }

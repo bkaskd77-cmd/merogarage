@@ -2,7 +2,7 @@ import { z } from "zod";
 import { adToBs, formatBs } from "./bs";
 import { toNepaliDigits } from "./digits";
 import { formatPlate } from "./plate";
-import { VEHICLE_KINDS, type VehicleKind } from "./schemas";
+import { isoDateSchema, VEHICLE_KINDS, type VehicleKind } from "./schemas";
 
 /**
  * Reminders (Step 5). Free now: the garage sends from its own phone (WhatsApp/SMS, message prefilled).
@@ -23,6 +23,15 @@ export const SNOOZE_DAYS = 3;
 export const OVERDUE_WINDOW_DAYS = 30;
 export const SOON_WINDOW_DAYS = 7;
 export const MIN_GAP_DAYS = 7;
+/** Bluebook and insurance reminders come this many days before the date. */
+export const EXPIRY_LEAD_DAYS = 7;
+export const VEHICLE_DATE_KINDS = ["bluebook", "insurance"] as const;
+export type VehicleDateKind = (typeof VEHICLE_DATE_KINDS)[number];
+export const MAX_CUSTOM_PER_VEHICLE = 10;
+/** Furthest reminder date the server accepts (about 3 years). */
+export const MAX_AHEAD_DAYS = 1100;
+const EARLIEST_VEHICLE_DATE = "2015-01-01";
+const MAX_VEHICLE_DATE_AHEAD = 1095;
 /** The server still records a send confirmed up to 15 minutes after the 21:00 lock (tap before 21:00, "Sent?" after). */
 export const LOG_GRACE_MINUTES = 15;
 
@@ -84,6 +93,40 @@ export function nextServiceOn(deliveredAt: string | Date, kind: VehicleKind | nu
 /** The day a reminder shows up: its due date, or later if snoozed. */
 export function remindOn(r: { due_on: string; snoozed_until?: string | null }): string {
   return r.snoozed_until && r.snoozed_until > r.due_on ? r.snoozed_until : r.due_on;
+}
+
+/** The attributes key that holds a vehicle date. */
+export const vehicleDateKey = (kind: VehicleDateKind) => `${kind}_expiry` as const;
+
+/** Bluebook/insurance: the reminder is due 7 days before the date (the server keeps them in step). */
+export const remindFromExpiry = (expiry: string) => addDays(expiry, -EXPIRY_LEAD_DAYS);
+export const expiryFromDue = (dueOn: string) => addDays(dueOn, EXPIRY_LEAD_DAYS);
+
+/** Is this a real calendar date (no 31 Feb)? */
+function isRealDate(iso: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false;
+  const t = Date.parse(`${iso}T00:00:00Z`);
+  return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === iso;
+}
+
+/** Bluebook/insurance date: from 2015 up to 3 years ahead (must match the database). */
+export function vehicleDateOk(iso: string, today: string = nepalToday()): boolean {
+  return isRealDate(iso) && iso >= EARLIEST_VEHICLE_DATE && daysBetween(today, iso) <= MAX_VEHICLE_DATE_AHEAD;
+}
+
+/** Will a reminder be made for this vehicle date? Not if it ended more than ~a month ago. */
+export function vehicleDateGetsReminder(iso: string, today: string = nepalToday()): boolean {
+  return daysBetween(today, remindFromExpiry(iso)) >= -OVERDUE_WINDOW_DAYS;
+}
+
+/** A custom reminder: what to remind about, and when (today up to about 3 years ahead). */
+export const customReminderSchema = z.object({
+  note: z.string().trim().min(1, "reminder.note").max(120, "reminder.note"),
+  dueOn: isoDateSchema,
+});
+export function customDateOk(iso: string, today: string = nepalToday()): boolean {
+  const d = isRealDate(iso) ? daysBetween(today, iso) : -1;
+  return d >= 0 && d <= MAX_AHEAD_DAYS;
 }
 
 export type ReminderGroup = "overdue" | "today" | "soon";

@@ -1,5 +1,6 @@
 import {
   adToBs,
+  expiryFromDue,
   formatBs,
   isQuietHours,
   nepalToday,
@@ -100,6 +101,7 @@ export default function Reminders() {
       garageName: contact.name,
       garagePhone: contact.phone,
       plateKey: r.identifier_key,
+      dateOn: shownDate(r),
       note: r.note,
     });
     try {
@@ -153,7 +155,7 @@ export default function Reminders() {
           <View key={key} style={s.group}>
             <Pill label={`${t(`reminders.groups.${key}`)} · ${num(group.length)}`} tone={tone} />
             {group.map((r) => {
-              const bs = adToBs(r.due_on);
+              const bs = adToBs(shownDate(r));
               return (
                 <Card key={r.id}>
                   <Pressable onPress={() => router.push({ pathname: "/vehicle/[id]", params: { id: r.asset_id } })} accessibilityRole="button">
@@ -182,6 +184,11 @@ export default function Reminders() {
       {more ? <Button variant="link" title={t("common.loadMore")} onPress={() => void loadMore()} /> : null}
     </Screen>
   );
+}
+
+/** Bluebook/insurance: the date itself (the reminder comes 7 days before). Others: the due date. */
+function shownDate(r: ReminderRow): string {
+  return r.kind === "bluebook" || r.kind === "insurance" ? expiryFromDue(r.due_on) : r.due_on;
 }
 
 function SendButton({ label, primary, disabled, onPress }: { label: string; primary?: boolean; disabled?: boolean; onPress: () => void }) {

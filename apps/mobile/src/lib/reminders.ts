@@ -1,4 +1,4 @@
-import { DEFAULT_SERVICE_DAYS, type ReminderKind, type SendChannel, type ServiceDays } from "@garage/core";
+import { DEFAULT_SERVICE_DAYS, type ReminderKind, type SendChannel, type ServiceDays, type VehicleDateKind } from "@garage/core";
 import { supabase } from "./supabase";
 
 /** Reminders (Step 5). Free now: the garage sends from its own phone. The database enforces every rule. */
@@ -61,16 +61,16 @@ export async function saveServiceDays(orgId: string, days: ServiceDays) {
   if (error) throw error;
 }
 
-export type VehicleReminder = { id: string; kind: ReminderKind; due_on: string; remind_on: string };
+export type VehicleReminder = { id: string; kind: ReminderKind; due_on: string; remind_on: string; note: string | null };
 
 export async function listVehicleReminders(assetId: string): Promise<VehicleReminder[]> {
   const { data, error } = await supabase
     .from("reminders")
-    .select("id, kind, due_on, remind_on")
+    .select("id, kind, due_on, remind_on, note")
     .eq("asset_id", assetId)
     .eq("status", "scheduled")
     .order("due_on")
-    .range(0, 9);
+    .range(0, 19);
   if (error) throw error;
   return (data ?? []) as VehicleReminder[];
 }
@@ -91,4 +91,15 @@ export async function getVehicleConsent(customerId: string): Promise<boolean> {
     .limit(1);
   if (error) throw error;
   return (data ?? []).length > 0;
+}
+
+/** Bluebook/insurance date on the vehicle (null removes it). The server schedules the reminder 7 days before. */
+export async function setVehicleDate(assetId: string, kind: VehicleDateKind, date: string | null) {
+  const { error } = await supabase.rpc("set_vehicle_date", { p_asset: assetId, p_kind: kind, p_date: date });
+  if (error) throw error;
+}
+
+export async function addCustomReminder(orgId: string, assetId: string, dueOn: string, note: string) {
+  const { error } = await supabase.from("reminders").insert({ org_id: orgId, asset_id: assetId, kind: "custom", due_on: dueOn, note });
+  if (error) throw error;
 }

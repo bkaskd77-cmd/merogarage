@@ -8,7 +8,7 @@ export function errorKey(err: unknown): string {
   if (msg.includes("attributes_invalid")) return "errors.vehicle.invalid";
   if (msg.includes("customers_org_phone_uq")) return "errors.phone_exists";
   if (msg.includes("assets_org_ident_uq")) return "errors.plate_exists";
-  for (const k of ["job_closed", "status_not_allowed", "approval_version_mismatch", "assignee_not_member", "too_many_photos", "photo_too_big", "amount_over_balance", "void_reason_required", "already_voided", "void_payments_first", "no_consent", "too_soon", "quiet_hours", "reminder_closed", "settings_invalid", "due_invalid", "channel_invalid"]) {
+  for (const k of ["job_closed", "status_not_allowed", "approval_version_mismatch", "assignee_not_member", "too_many_photos", "photo_too_big", "amount_over_balance", "void_reason_required", "already_voided", "void_payments_first", "no_consent", "too_soon", "quiet_hours", "reminder_closed", "settings_invalid", "due_invalid", "channel_invalid", "too_many_reminders"]) {
     if (msg.includes(k)) return `errors.${k}`;
   }
   if (e?.code === "42501" || msg.includes("forbidden") || msg.includes("permission denied")) return "errors.forbidden";

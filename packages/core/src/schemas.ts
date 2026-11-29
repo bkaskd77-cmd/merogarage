@@ -53,12 +53,18 @@ export const plateSchema = z.string().transform((v, ctx) => {
   return { raw, key };
 });
 
+/** AD calendar date "YYYY-MM-DD" (shown to people in BS). */
+export const isoDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
 /** Vehicle fields stored in assets.attributes. Must match the check in the database trigger. */
 export const vehicleAttributesSchema = z.strictObject({
   kind: z.enum(VEHICLE_KINDS),
   fuel: z.enum(FUELS),
   make: trimmed(1, 40).optional(),
   model: trimmed(1, 60).optional(),
+  /** Reminder dates (Step 5): when the bluebook renewal / insurance ends. */
+  bluebook_expiry: isoDateSchema.optional(),
+  insurance_expiry: isoDateSchema.optional(),
 });
 export type VehicleAttributes = z.infer<typeof vehicleAttributesSchema>;
 

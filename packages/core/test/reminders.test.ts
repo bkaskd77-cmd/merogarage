@@ -2,6 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   addDays,
   canLogSend,
+  customDateOk,
+  customReminderSchema,
+  expiryFromDue,
+  remindFromExpiry,
+  vehicleAttributesSchema,
+  vehicleDateGetsReminder,
+  vehicleDateKey,
+  vehicleDateOk,
   daysBetween,
   isQuietHours,
   nepalToday,
@@ -131,5 +139,51 @@ describe("send links", () => {
   });
   it("SMS: number and body", () => {
     expect(smsUrl("+9779841234567", "नमस्ते")).toBe(`sms:+9779841234567?body=${encodeURIComponent("नमस्ते")}`);
+  });
+});
+
+describe("vehicle dates (bluebook, insurance)", () => {
+  const today = "2026-11-29";
+  it("reminder comes 7 days before the date", () => {
+    expect(remindFromExpiry("2027-01-05")).toBe("2026-12-29");
+    expect(expiryFromDue("2026-12-29")).toBe("2027-01-05");
+    expect(vehicleDateKey("bluebook")).toBe("bluebook_expiry");
+  });
+  it.each([
+    ["2026-12-15", true],
+    ["2015-01-01", true],
+    ["2014-12-31", false], // too old
+    ["2029-11-28", true], // 1095 days ahead
+    ["2029-11-30", false], // more than 3 years ahead
+    ["2027-02-30", false], // no such day
+    ["27-01-01", false],
+  ])("date %s ok %s", (iso, ok) => {
+    expect(vehicleDateOk(iso, today)).toBe(ok);
+  });
+  it("no reminder for a date that ended more than a month ago", () => {
+    expect(vehicleDateGetsReminder("2026-11-06", today)).toBe(true); // reminder 30 days ago
+    expect(vehicleDateGetsReminder("2026-11-05", today)).toBe(false); // reminder 31 days ago
+  });
+  it("vehicle attributes accept the two dates, nothing else new", () => {
+    expect(vehicleAttributesSchema.safeParse({ kind: "car", fuel: "petrol", bluebook_expiry: "2027-01-05" }).success).toBe(true);
+    expect(vehicleAttributesSchema.safeParse({ kind: "car", fuel: "petrol", insurance_expiry: "5 Jan" }).success).toBe(false);
+    expect(vehicleAttributesSchema.safeParse({ kind: "car", fuel: "petrol", tax_expiry: "2027-01-05" }).success).toBe(false);
+  });
+});
+
+describe("custom reminders", () => {
+  const today = "2026-11-29";
+  it("needs a note (trimmed, up to 120)", () => {
+    const r = customReminderSchema.safeParse({ note: "  Check brakes  ", dueOn: "2026-12-10" });
+    expect(r.success && r.data.note).toBe("Check brakes");
+    expect(customReminderSchema.safeParse({ note: "  ", dueOn: "2026-12-10" }).success).toBe(false);
+    expect(customReminderSchema.safeParse({ note: "x".repeat(121), dueOn: "2026-12-10" }).success).toBe(false);
+  });
+  it("date from today up to about 3 years", () => {
+    expect(customDateOk("2026-11-29", today)).toBe(true);
+    expect(customDateOk("2026-11-28", today)).toBe(false);
+    expect(customDateOk(addDays(today, 1100), today)).toBe(true);
+    expect(customDateOk(addDays(today, 1101), today)).toBe(false);
+    expect(customDateOk("2026-02-30", today)).toBe(false);
   });
 });
