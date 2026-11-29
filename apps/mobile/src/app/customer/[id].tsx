@@ -1,10 +1,11 @@
-import { can, customerSchema } from "@garage/core";
+import { can, customerSchema, formatNpr } from "@garage/core";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Alert, Linking } from "react-native";
 import { errorKey } from "../../lib/errors";
-import { nationalPhone, plateText, uiLang, vehicleLine } from "../../lib/format";
+import { bsDate, nationalPhone, plateText, uiLang, vehicleLine } from "../../lib/format";
+import { customerDueJobs, type CustomerDueJob } from "../../lib/payments";
 import {
   archiveCustomer,
   getCustomer,
@@ -25,10 +26,13 @@ export default function CustomerPage() {
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savingConsent, setSavingConsent] = useState(false);
+  const [due, setDue] = useState<CustomerDueJob[]>([]);
 
   const reload = useCallback(async () => {
     try {
-      setC(await getCustomer(id));
+      const [cust, dueJobs] = await Promise.all([getCustomer(id), customerDueJobs(id)]);
+      setDue(dueJobs);
+      setC(cust);
     } catch (e) {
       setError(t(errorKey(e)));
       setC(null);
@@ -96,6 +100,19 @@ export default function CustomerPage() {
       <Note>{t("customer.consentNote")}</Note>
       {c.notes ? <Note>{c.notes}</Note> : null}
       {error ? <Note tone="danger">{error}</Note> : null}
+      {due.length > 0 ? (
+        <>
+          <Heading>{t("dues.customerDue", { amount: formatNpr(due.reduce((s, j) => s + j.balance_paisa, 0), lang) })}</Heading>
+          {due.map((j) => (
+            <Item
+              key={j.id}
+              title={`#${j.number} · ${formatNpr(j.balance_paisa, lang)}`}
+              subtitle={bsDate(j.delivered_at, lang)}
+              onPress={() => router.push({ pathname: "/job/[id]", params: { id: j.id } })}
+            />
+          ))}
+        </>
+      ) : null}
       <Heading>{t("customer.vehicles")}</Heading>
       {c.vehicles.map((v) => (
         <Item

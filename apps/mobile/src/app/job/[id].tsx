@@ -41,6 +41,7 @@ import {
   type Staff,
   type Suggestion,
 } from "../../lib/jobs";
+import { JobPayments } from "../../screens/JobPayments";
 import { JobPhotos } from "../../screens/JobPhotos";
 import { useGarage } from "../../state/session";
 import { Button, Choices, Field, Heading, Item, Note, Row, Screen } from "../../ui/kit";
@@ -194,6 +195,7 @@ export default function JobCard() {
       ) : null}
       <Row label={t("job.total")} value={formatNpr(job.total_paisa, lang)} strong />
       {open && job.subtotal_paisa > 0 ? <Button variant="link" title={t("job.discount")} onPress={() => setMode({ kind: "discount" })} /> : null}
+      <JobPayments job={job} role={role} onChanged={() => void reload()} />
 
       <Note tone={approval === "changed" ? "danger" : "muted"}>
         {approval === "none"

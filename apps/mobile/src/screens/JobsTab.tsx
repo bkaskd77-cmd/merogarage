@@ -6,6 +6,7 @@ import { ActivityIndicator } from "react-native";
 import { errorKey } from "../lib/errors";
 import { plateText, relTime, uiLang } from "../lib/format";
 import { approvalState, callPending, listOpenJobs, type JobListRow } from "../lib/jobs";
+import { duesTotal } from "../lib/payments";
 import type { Membership } from "../state/session";
 import { Button, Heading, Item, Note } from "../ui/kit";
 
@@ -15,10 +16,14 @@ export function JobsTab({ garage }: { garage: Membership }) {
   const lang = uiLang(i18n.language);
   const [rows, setRows] = useState<JobListRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [dues, setDues] = useState<{ customers: number; due_paisa: number } | null>(null);
 
   useFocusEffect(
     useCallback(() => {
       let live = true;
+      duesTotal(garage.orgId)
+        .then((d) => live && setDues(d))
+        .catch(() => live && setDues(null));
       listOpenJobs(garage.orgId)
         .then((r) => {
           if (!live) return;
@@ -35,6 +40,13 @@ export function JobsTab({ garage }: { garage: Membership }) {
   return (
     <>
       <Button title={t("job.newJob")} onPress={() => router.push("/job/new")} />
+      {dues && dues.due_paisa > 0 ? (
+        <Button
+          variant="link"
+          title={t("dues.button", { amount: formatNpr(dues.due_paisa, lang), n: dues.customers })}
+          onPress={() => router.push("/dues")}
+        />
+      ) : null}
       {error ? <Note tone="danger">{error}</Note> : null}
       {rows === null && !error ? <ActivityIndicator /> : null}
       {rows && rows.length === 0 ? <Note>{t("job.noOpenJobs")}</Note> : null}

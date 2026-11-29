@@ -1,4 +1,4 @@
-import { Redirect } from "expo-router";
+import { Redirect, router } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, View } from "react-native";
@@ -54,6 +54,7 @@ function GarageHome({ garage }: { garage: Membership }) {
       />
       {tab === "jobs" ? <JobsTab garage={garage} /> : <VehiclesTab garage={garage} />}
       <Note>{t("home.role", { role: t(`roles.${garage.role}`) })}</Note>
+      {garage.role === "owner" ? <Button variant="link" title={t("settings.open")} onPress={() => router.push("/settings")} /> : null}
       <Button
         variant="link"
         title={`${t("common.language")}: ${lang === "ne" ? "English" : "नेपाली"}`}

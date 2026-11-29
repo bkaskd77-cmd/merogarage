@@ -56,6 +56,9 @@ export type Job = {
   subtotal_paisa: number;
   discount_paisa: number;
   total_paisa: number;
+  paid_paisa: number;
+  balance_paisa: number;
+  delivered_at: string | null;
   estimate_version: number;
   approved_version: number | null;
   approved_at: string | null;
@@ -69,7 +72,7 @@ export async function getJob(id: string): Promise<Job | null> {
   const { data, error } = await supabase
     .from("jobs")
     .select(
-      "id, org_id, number, status, complaint, notes, odometer_km, promised_at, assigned_to, subtotal_paisa, discount_paisa, total_paisa, estimate_version, approved_version, approved_at, approval_method, call_requested_at, asset:assets(id, identifier_key), customer:customers(id, name, phone)",
+      "id, org_id, number, status, complaint, notes, odometer_km, promised_at, assigned_to, subtotal_paisa, discount_paisa, total_paisa, paid_paisa, balance_paisa, delivered_at, estimate_version, approved_version, approved_at, approval_method, call_requested_at, asset:assets(id, identifier_key), customer:customers(id, name, phone)",
     )
     .eq("id", id)
     .maybeSingle();

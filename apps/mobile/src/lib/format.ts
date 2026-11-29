@@ -1,4 +1,4 @@
-import { formatPlate, type VehicleAttributes } from "@garage/core";
+import { formatBs, formatPlate, nepalDateBs, type VehicleAttributes } from "@garage/core";
 import type { TFunction } from "i18next";
 
 export type Lang = "en" | "ne";
@@ -37,4 +37,10 @@ export function eveningIso(daysFromNow: 0 | 1): string {
   d.setDate(d.getDate() + daysFromNow);
   d.setHours(18, 0, 0, 0);
   return d.toISOString();
+}
+
+/** A stored UTC time as a Nepali (BS) date: "२०८३ मंसिर १३" / "13 Mangsir 2083". */
+export function bsDate(iso: string, lang: Lang): string {
+  const bs = nepalDateBs(iso);
+  return bs ? formatBs(bs, lang) : iso.slice(0, 10);
 }
