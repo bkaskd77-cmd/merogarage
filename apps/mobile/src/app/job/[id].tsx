@@ -19,6 +19,7 @@ import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Alert, Linking, Share } from "react-native";
 import { estimateLink, linkPageReady } from "../../lib/config";
 import { errorKey } from "../../lib/errors";
+import { useOnlineAgain } from "../../lib/net";
 import { useQueue } from "../../lib/queue";
 import { bsDate, eveningIso, nationalPhone, plateText, relTime, uiLang, vehicleLine } from "../../lib/format";
 import {
@@ -86,10 +87,11 @@ export default function JobCard() {
     }
   }, [id, t]);
   const queue = useQueue();
+  const online = useOnlineAgain();
   // Reload when offline changes are made or sent (queue.version changes).
   useEffect(() => {
     void reload();
-  }, [reload, queue.version]);
+  }, [reload, queue.version, online]);
   useEffect(() => {
     if (garage) listStaff(garage.orgId).then(setStaff).catch(() => setStaff([]));
   }, [garage]);

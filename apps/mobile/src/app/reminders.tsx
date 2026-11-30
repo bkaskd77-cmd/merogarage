@@ -17,6 +17,7 @@ import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { errorKey } from "../lib/errors";
+import { useOnlineAgain } from "../lib/net";
 import { plateText, uiLang } from "../lib/format";
 import { getGarageContact, listReminders, markReminder, REMINDERS_PAGE, reminderStats, type ReminderRow } from "../lib/reminders";
 import { setReminderConsent } from "../lib/vehicles";
@@ -35,6 +36,7 @@ export default function Reminders() {
   const { t, i18n } = useTranslation();
   const lang = uiLang(i18n.language);
   const garage = useGarage();
+  const online = useOnlineAgain();
   const [rows, setRows] = useState<ReminderRow[] | null>(null);
   const [more, setMore] = useState(false);
   const [contact, setContact] = useState<{ name: string; phone: string } | null>(null);
@@ -61,7 +63,7 @@ export default function Reminders() {
   useFocusEffect(
     useCallback(() => {
       void load();
-    }, [load]),
+    }, [load, online]),
   );
 
   const loadMore = async () => {

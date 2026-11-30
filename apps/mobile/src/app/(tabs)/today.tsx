@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { errorKey } from "../../lib/errors";
 import { uiLang } from "../../lib/format";
-import { peek } from "../../lib/net";
+import { peek, useOnlineAgain } from "../../lib/net";
 import { markFirstScreen } from "../../lib/perf";
 import { getTodaySummary, type TodaySummary } from "../../lib/today";
 import { useGarage } from "../../state/session";
@@ -21,6 +21,7 @@ export default function Today() {
   const [error, setError] = useState<string | null>(null);
   const num = (n: number) => (lang === "ne" ? toNepaliDigits(String(n)) : String(n));
   const orgId = garage?.orgId;
+  const online = useOnlineAgain();
   useEffect(() => {
     if (sum) markFirstScreen();
   }, [sum]);
@@ -40,7 +41,7 @@ export default function Today() {
       return () => {
         live = false;
       };
-    }, [orgId, t]),
+    }, [orgId, t, online]),
   );
 
   if (!garage) return null;

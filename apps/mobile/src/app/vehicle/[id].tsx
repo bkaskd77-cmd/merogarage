@@ -26,6 +26,7 @@ import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Alert, Linking } from "react-native";
 import { errorKey } from "../../lib/errors";
+import { useOnlineAgain } from "../../lib/net";
 import { nationalPhone, plateText, relTime, uiLang, vehicleLine } from "../../lib/format";
 import { listVehicleJobs, type VehicleJobRow } from "../../lib/jobs";
 import {
@@ -49,6 +50,7 @@ export default function VehiclePage() {
   const lang = uiLang(i18n.language);
   const { id, notice } = useLocalSearchParams<{ id: string; notice?: string }>();
   const garage = useGarage();
+  const online = useOnlineAgain();
   const [v, setV] = useState<(Vehicle & { pending?: boolean }) | null | undefined>(undefined);
   const [mode, setMode] = useState<Mode>("view");
   const [error, setError] = useState<string | null>(null);
@@ -78,7 +80,7 @@ export default function VehiclePage() {
   useFocusEffect(
     useCallback(() => {
       void reload();
-    }, [reload]),
+    }, [reload, online]),
   );
 
   if (v === undefined) return <ActivityIndicator style={{ flex: 1 }} size="large" />;

@@ -14,7 +14,8 @@ export const isConfigured = Boolean(url && key && !url.includes("YOUR-PROJECT"))
 NetInfo.configure({
   reachabilityUrl: `${url ?? "http://localhost"}/auth/v1/health`,
   reachabilityHeaders: key ? { apikey: key } : {},
-  reachabilityTest: async (res) => res.status === 200,
+  reachabilityMethod: "GET", // our server answers HEAD with 405, which looked like "no internet"
+  reachabilityTest: async (res) => res.status > 0 && res.status < 500, // any answer = the internet works
   reachabilityShortTimeout: 5_000,
   reachabilityLongTimeout: 60_000,
   reachabilityRequestTimeout: 5_000,

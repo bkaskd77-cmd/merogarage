@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Linking, Share, View } from "react-native";
 import { errorKey } from "../../lib/errors";
+import { useOnlineAgain } from "../../lib/net";
 import { bsDate, nationalPhone, uiLang } from "../../lib/format";
 import { DUES_PAGE, listDues, type DueRow } from "../../lib/payments";
 import { useGarage } from "../../state/session";
@@ -14,6 +15,7 @@ export default function Dues() {
   const { t, i18n } = useTranslation();
   const lang = uiLang(i18n.language);
   const garage = useGarage();
+  const online = useOnlineAgain();
   const [rows, setRows] = useState<DueRow[] | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +37,7 @@ export default function Dues() {
   useFocusEffect(
     useCallback(() => {
       void load(0);
-    }, [load]),
+    }, [load, online]),
   );
 
   const remind = (r: DueRow) =>

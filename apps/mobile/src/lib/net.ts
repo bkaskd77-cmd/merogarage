@@ -8,6 +8,7 @@ import "./supabase"; // sets up the connection check (NetInfo.configure) first
 export type NetState = { offline: boolean; savedAt: number | null };
 
 let state: NetState = { offline: false, savedAt: null };
+let reconnects = 0;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
@@ -21,6 +22,7 @@ export function markOnline() {
   stopProbe();
   if (!state.offline) return;
   state = { offline: false, savedAt: null };
+  reconnects++;
   emit();
   onlineListeners.forEach((cb) => cb());
 }
@@ -54,6 +56,17 @@ export function markOffline(savedAt: number | null) {
 }
 
 export const isOffline = () => state.offline;
+
+/** A number that changes each time the internet comes back (put it in a screen's reload dependencies). */
+export function useOnlineAgain(): number {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => reconnects,
+  );
+}
 
 export function useNet(): NetState {
   return useSyncExternalStore(

@@ -8,7 +8,7 @@ import { plateText, relTime, uiLang } from "../lib/format";
 import { approvalState, callPending, listOpenJobs, prefetchJobs, withPendingJobs, type JobListRow, type ShownJobRow } from "../lib/jobs";
 import { useQueue } from "../lib/queue";
 import { syncNow } from "../lib/sync";
-import { peek } from "../lib/net";
+import { peek, useOnlineAgain } from "../lib/net";
 import { duesTotal } from "../lib/payments";
 import { remindersDueCount } from "../lib/reminders";
 import type { Membership } from "../state/session";
@@ -21,6 +21,7 @@ export function JobsTab({ garage }: { garage: Membership }) {
   const lang = uiLang(i18n.language);
   const [rows, setRows] = useState<ShownJobRow[] | null>(null);
   const queue = useQueue();
+  const online = useOnlineAgain();
   const [error, setError] = useState<string | null>(null);
   const [dues, setDues] = useState<{ customers: number; due_paisa: number } | null>(null);
   const [remCount, setRemCount] = useState(0);
@@ -49,7 +50,7 @@ export function JobsTab({ garage }: { garage: Membership }) {
         live = false;
       };
       // queue.version: reload when offline changes are made or sent
-    }, [garage.orgId, t, queue.version]),
+    }, [garage.orgId, t, queue.version, online]),
   );
 
   return (

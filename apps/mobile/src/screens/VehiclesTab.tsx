@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator } from "react-native";
 import { errorKey } from "../lib/errors";
+import { useOnlineAgain } from "../lib/net";
 import { nationalPhone, plateText, uiLang, vehicleLine } from "../lib/format";
 import { PAGE_SIZE, searchVehicles, type VehicleRow } from "../lib/vehicles";
 import type { Membership } from "../state/session";
@@ -11,6 +12,7 @@ import { Button, colors, Field, Heading, Item, Note } from "../ui/kit";
 /** Step 2: one search box for plate, phone or name; recent vehicles when empty. */
 export function VehiclesTab({ garage }: { garage: Membership }) {
   const { t, i18n } = useTranslation();
+  const online = useOnlineAgain();
   const lang = uiLang(i18n.language);
   const [q, setQ] = useState("");
   const [rows, setRows] = useState<VehicleRow[]>([]);
@@ -48,7 +50,7 @@ export function VehiclesTab({ garage }: { garage: Membership }) {
   useFocusEffect(
     useCallback(() => {
       void load(query.current, 0);
-    }, [load]),
+    }, [load, online]),
   );
 
   return (
