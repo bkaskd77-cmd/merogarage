@@ -50,6 +50,16 @@ Supabase → your project → **Authentication → Hooks** → **Add hook** → 
 
 Note: Vercel's free (Hobby) plan is for non-commercial use, which is fine while we test. Before real garages use it (pilot), we must choose a paid plan or another host. I'll bring options then.
 
+## Step 6 Part D: test APK (installed app, for real speed numbers)
+1. **Sign in to Expo** in the terminal (Claude starts `npx.cmd eas-cli@latest login` in a terminal tab; you type your Expo email/username and password there). Turn on **2FA** for your Expo account.
+2. Claude runs `eas init`: it creates the project "nepal-garage-platform" in your Expo account and writes its id into `app.json`.
+3. **Add 2 values** at expo.dev → your project → **Environment variables** → environment **preview**, visibility *Plain text*, copied from `apps/mobile/.env.local`:
+   - `EXPO_PUBLIC_SUPABASE_URL`
+   - `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (public key, not a secret)
+   (`.env.local` is never uploaded, so the cloud build needs these.)
+4. Claude starts the build (`eas build -p android --profile preview`). The first time it asks to **generate a keystore**: answer **Yes** (Expo keeps it safe).
+5. After 10–30 minutes you get a link/QR: open it on your phone, download the APK, allow "install unknown apps" once, install. It talks to the **dev** database (test data only).
+
 ## Later (I'll tell you when)
 - **Expo:** project for Android builds (Step 2–3).
 - **Vercel:** for the customer link pages (Step 3).
