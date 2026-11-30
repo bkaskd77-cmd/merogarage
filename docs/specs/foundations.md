@@ -28,6 +28,8 @@ Each part: migration (expand only) + RLS + SQL tests (incl. "garage B can't see 
 
 Done when: types/status tables with RLS + tests; old app versions still work; switcher on the phone; a garage can request another type (e.g. parts seller) and see "waiting for verification"; verification only by our staff, audited.
 
+**Built (30 Nov 2026, branch `f1-business-types`):** migration 018 (`business_types`, verification status on the business, `business_checks`, `business_details` with PAN/VAT, owner-only), 28 database tests; `packages/core/src/business.ts` with tests; Settings shows types, verification status, PAN/VAT (owner edits, manager reads) and "Ask MeroGarage to verify"; business switcher when a person is in several businesses (saved copies and offline queue are already per business). Parts seller / used dealer / fleet switch on at once; dealer service waits for our check. **Not in the app yet:** the "add a type" button — the database function is ready, but each type's button comes with its module (Step 3/4), so nobody switches on a type that has no screens yet. Our team runs `private.admin_record_check` / `private.admin_decide_type` in the Supabase SQL editor (logged).
+
 ## Part 2 — F6 + F4: structured capture and vehicle identity
 - **Odometer** at job intake (already a field) shown more prominently; at delivery the next-service suggestion can use it later.
 - **Battery health (EVs and hybrids):** asked on EV jobs, may be skipped (owner decision); readings with percent (SoH), method (vehicle display / BMS app / tester), device name, who read it, when; attached to the job and the vehicle; history per vehicle.

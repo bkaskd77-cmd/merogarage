@@ -10,15 +10,20 @@ import { uiLang } from "../../lib/format";
 import { getMechanicsTakePayments, setMechanicsTakePayments } from "../../lib/payments";
 import { lastStartMs } from "../../lib/perf";
 import { getServiceDays, saveServiceDays } from "../../lib/reminders";
+import { BusinessCard } from "../../screens/BusinessCard";
 import { useGarage, useSession } from "../../state/session";
-import { Button, Card, Check, Choices, Heading, Note, Pill, Row, Screen } from "../../ui/kit";
+import { Button, Card, CardHeader, Check, Choices, Heading, LineRow, Note, Pill, Row, Screen } from "../../ui/kit";
 
 /** Settings tab: garage and role, owner-only garage settings, language, sign out. */
 export default function Settings() {
   const { t, i18n } = useTranslation();
   const lang = uiLang(i18n.language);
   const garage = useGarage();
-  const { signOut } = useSession();
+  const { signOut, memberships, switchBusiness } = useSession();
+  const pickBusiness = async (orgId: string) => {
+    await switchBusiness(orgId);
+    router.navigate("/today");
+  };
   const queue = useQueue();
   const confirmSignOut = () => {
     const unsent = queue.pending + queue.failed;
@@ -79,6 +84,23 @@ export default function Settings() {
           <Pill label={t(`roles.${garage.role}`)} tone="ok" />
         </Card>
       ) : null}
+
+      {garage && memberships.length > 1 ? (
+        <Card>
+          <CardHeader title={t("business.switchTitle")} />
+          {memberships.map((m) => (
+            <LineRow
+              key={m.orgId}
+              title={m.orgName}
+              subtitle={t(`roles.${m.role}`)}
+              amount={m.orgId === garage.orgId ? "✓" : t("business.switch")}
+              onPress={m.orgId === garage.orgId ? undefined : () => void pickBusiness(m.orgId)}
+            />
+          ))}
+        </Card>
+      ) : null}
+
+      {garage && (garage.role === "owner" || garage.role === "manager") ? <BusinessCard garage={garage} /> : null}
 
       {isOwner ? (
         <Card>

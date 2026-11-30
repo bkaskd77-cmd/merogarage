@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { isAuthRetryableFetchError, type Session } from "@supabase/supabase-js";
 import type { Role } from "@garage/core";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -14,10 +15,15 @@ type SessionState = {
   /** Signed in earlier on this phone but offline right now (the login refreshes when the internet is back). */
   offlineUserId: string | null;
   memberships: Membership[];
+  /** The business the person is working in now (several businesses never mix). */
+  currentOrgId: string | null;
+  switchBusiness: (orgId: string) => Promise<void>;
   /** Re-read memberships (after login, accepting invites or creating a garage). */
   refresh: () => Promise<void>;
   signOut: () => Promise<void>;
 };
+
+const CURRENT_ORG_KEY = "app.currentOrg";
 
 const Ctx = createContext<SessionState | null>(null);
 
@@ -41,6 +47,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [offlineUserId, setOfflineUserId] = useState<string | null>(null);
+  const [currentOrgId, setCurrentOrgId] = useState<string | null>(null);
+
+  useEffect(() => {
+    void AsyncStorage.getItem(CURRENT_ORG_KEY).then((id) => {
+      if (id) setCurrentOrgId((cur) => cur ?? id);
+    });
+  }, []);
+
+  const switchBusiness = useCallback(async (orgId: string) => {
+    setCurrentOrgId(orgId);
+    await AsyncStorage.setItem(CURRENT_ORG_KEY, orgId);
+  }, []);
   const wasOffline = useRef(false);
 
   /** Open with the garages saved on this phone when the internet is down. */
@@ -131,14 +149,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     await clearCache(); // nothing of the garage stays on the phone
+    await AsyncStorage.removeItem(CURRENT_ORG_KEY);
+    setCurrentOrgId(null);
     await supabase.auth.signOut();
     setOfflineUserId(null);
     setMemberships([]);
   }, []);
 
   const value = useMemo(
-    () => ({ loading, session, offlineUserId, memberships, refresh, signOut }),
-    [loading, session, offlineUserId, memberships, refresh, signOut],
+    () => ({ loading, session, offlineUserId, memberships, currentOrgId, switchBusiness, refresh, signOut }),
+    [loading, session, offlineUserId, memberships, currentOrgId, switchBusiness, refresh, signOut],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
@@ -149,7 +169,8 @@ export function useSession(): SessionState {
   return v;
 }
 
-/** The garage the user is working in (first membership for now; a garage switcher comes later). */
+/** The business the person is working in now: the one they picked, else their first. */
 export function useGarage(): Membership | null {
-  return useSession().memberships[0] ?? null;
+  const { memberships, currentOrgId } = useSession();
+  return memberships.find((m) => m.orgId === currentOrgId) ?? memberships[0] ?? null;
 }
