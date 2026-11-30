@@ -55,7 +55,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return true;
   }, []);
 
-  const refresh = useCallback(async () => {
+  /** fast: at app start, open with the garages saved on this phone and read the fresh list in the background. */
+  const refresh = useCallback(async (opts: { fast?: boolean } = {}) => {
     // A stale login retries for up to 30 s without internet: after 4 s, open with what is saved on the phone
     // and let the login finish in the background.
     const pending = supabase.auth.getSession();
@@ -74,6 +75,24 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const userId = data.session.user.id;
       setSession(data.session);
       setOfflineUserId(null);
+      if (opts.fast) {
+        const saved = await readIdentity();
+        if (saved && saved.userId === userId && saved.memberships.length > 0) {
+          await setCacheOwner(userId);
+          setMemberships(saved.memberships);
+          // Fresh list behind the scenes (new invites, role changes, removed from a garage).
+          void loadMemberships(userId)
+            .then(async (list) => {
+              setMemberships(list);
+              wasOffline.current = false;
+              await rememberIdentity({ userId, memberships: list });
+            })
+            .catch((e) => {
+              if (isNetworkError(e)) markOffline(null);
+            });
+          return;
+        }
+      }
       try {
         const list = await loadMemberships(userId);
         setMemberships(list);
@@ -91,7 +110,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [openSaved]);
 
   useEffect(() => {
-    refresh()
+    refresh({ fast: true })
       .catch(() => setMemberships([]))
       .finally(() => setLoading(false));
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {

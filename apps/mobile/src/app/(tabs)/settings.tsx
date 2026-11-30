@@ -8,6 +8,7 @@ import { setLanguage } from "../../i18n";
 import { errorKey } from "../../lib/errors";
 import { uiLang } from "../../lib/format";
 import { getMechanicsTakePayments, setMechanicsTakePayments } from "../../lib/payments";
+import { lastStartMs } from "../../lib/perf";
 import { getServiceDays, saveServiceDays } from "../../lib/reminders";
 import { useGarage, useSession } from "../../state/session";
 import { Button, Card, Check, Choices, Heading, Note, Pill, Row, Screen } from "../../ui/kit";
@@ -33,6 +34,10 @@ export default function Settings() {
   const canEditReminders = garage?.role === "owner" || garage?.role === "manager";
   const [days, setDays] = useState<ServiceDays | null>(null);
   const [remError, setRemError] = useState<string | null>(null);
+  const [startMs, setStartMs] = useState<number | null>(null);
+  useEffect(() => {
+    void lastStartMs().then(setStartMs);
+  }, []);
   const num = (n: number) => (lang === "ne" ? toNepaliDigits(String(n)) : String(n));
   const dayOptions = SERVICE_DAY_OPTIONS.map((d) => ({ value: String(d), label: t("reminders.days", { n: num(d) }) }));
 
@@ -108,6 +113,7 @@ export default function Settings() {
         <Button variant="outline" title={lang === "ne" ? "English" : "नेपाली"} onPress={() => setLanguage(lang === "ne" ? "en" : "ne")} />
       </Card>
 
+      {startMs !== null ? <Note>{t("settings.startTime", { s: num(Number((startMs / 1000).toFixed(1))) })}</Note> : null}
       <Button variant="link" title={t("common.signOut")} onPress={confirmSignOut} />
     </Screen>
   );

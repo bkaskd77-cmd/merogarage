@@ -1,3 +1,4 @@
+import "../lib/perf"; // first: start-time measurement
 import { Mukta_400Regular } from "@expo-google-fonts/mukta/400Regular";
 import { Mukta_600SemiBold } from "@expo-google-fonts/mukta/600SemiBold";
 import { Mukta_700Bold } from "@expo-google-fonts/mukta/700Bold";
@@ -17,11 +18,11 @@ export default function RootLayout() {
   useEffect(() => {
     loadLanguage().finally(() => setReady(true));
   }, []);
-  if (!ready || (!fontsLoaded && !fontError)) return null;
+  // The session starts loading at once, while fonts and language load (not after them).
   return (
     <SessionProvider>
       <StatusBar style="dark" />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />
+      {ready && (fontsLoaded || fontError) ? <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} /> : null}
     </SessionProvider>
   );
 }

@@ -1,11 +1,12 @@
 import { adToBs, BS_MONTHS_EN, BS_MONTHS_NE, formatBs, formatNpr, nepalDateBs, OPEN_STATUSES, toNepaliDigits } from "@garage/core";
 import { router, useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { errorKey } from "../../lib/errors";
 import { uiLang } from "../../lib/format";
 import { peek } from "../../lib/net";
+import { markFirstScreen } from "../../lib/perf";
 import { getTodaySummary, type TodaySummary } from "../../lib/today";
 import { useGarage } from "../../state/session";
 import { Button, Card, CardHeader, Fab, Note, Row, Screen } from "../../ui/kit";
@@ -20,6 +21,9 @@ export default function Today() {
   const [error, setError] = useState<string | null>(null);
   const num = (n: number) => (lang === "ne" ? toNepaliDigits(String(n)) : String(n));
   const orgId = garage?.orgId;
+  useEffect(() => {
+    if (sum) markFirstScreen();
+  }, [sum]);
 
   useFocusEffect(
     useCallback(() => {
