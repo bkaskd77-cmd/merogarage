@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { chassisSchema } from "./capture";
 import { parseNepalMobile } from "./phone";
 import { plateKey } from "./plate";
 import { ROLES } from "./roles";
@@ -37,7 +38,7 @@ export type InviteMemberInput = z.infer<typeof inviteMemberSchema>;
 // ---------------------------------------------------------------- Step 2: customers & vehicles
 export const VEHICLE_KINDS = ["two_wheeler", "car", "other"] as const;
 export type VehicleKind = (typeof VEHICLE_KINDS)[number];
-export const FUELS = ["petrol", "electric", "diesel"] as const;
+export const FUELS = ["petrol", "electric", "diesel", "hybrid"] as const;
 export type Fuel = (typeof FUELS)[number];
 /** Quick picks on the New vehicle screen; "Other" lets staff type any make. */
 export const COMMON_MAKES = ["Honda", "Bajaj", "Yamaha", "TVS", "Hero", "Suzuki", "Royal Enfield", "KTM", "Yatri", "NIU"] as const;
@@ -65,6 +66,8 @@ export const vehicleAttributesSchema = z.strictObject({
   /** Reminder dates (Step 5): when the bluebook renewal / insurance ends. */
   bluebook_expiry: isoDateSchema.optional(),
   insurance_expiry: isoDateSchema.optional(),
+  /** Foundations F4: chassis number (stored form, see chassisKey). Optional. */
+  chassis_no: chassisSchema.optional(),
 });
 export type VehicleAttributes = z.infer<typeof vehicleAttributesSchema>;
 

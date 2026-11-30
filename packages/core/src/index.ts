@@ -1,5 +1,6 @@
 export * from "./bs";
 export * from "./business";
+export * from "./capture";
 export * from "./digits";
 export * from "./jobs";
 export * from "./phone";

@@ -97,6 +97,11 @@ export async function sendLineAdd(p: LineAddPayload) {
     p_qty: p.qty,
     p_unit_price_paisa: p.unitPricePaisa,
     p_position: p.position,
+    // Part details only when there are some, so the call stays the same as before otherwise.
+    ...(p.partSource ? { p_part_source: p.partSource } : {}),
+    ...(p.sellerName ? { p_seller_name: p.sellerName } : {}),
+    ...(p.partBrand ? { p_part_brand: p.partBrand } : {}),
+    ...(p.partNumber ? { p_part_number: p.partNumber } : {}),
   });
   if (error) throw error;
 }

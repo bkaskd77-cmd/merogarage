@@ -2,21 +2,27 @@ import {
   can,
   canMoveJob,
   COMPLAINT_CHIPS,
+  deliveryChecks,
   formatNpr,
+  hasDriveBattery,
   isOpenStatus,
   JOB_STATUSES,
   jobLineSchema,
   LINE_KINDS,
   nextStatus,
+  PART_SOURCES,
   rupeesToPaisa,
+  sourceHasSeller,
   toNepaliDigits,
   type JobStatus,
   type LineKind,
+  type PartSource,
 } from "@garage/core";
 import { useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Alert, Linking, Share } from "react-native";
+import { listJobBattery } from "../../lib/battery";
 import { estimateLink, linkPageReady } from "../../lib/config";
 import { errorKey } from "../../lib/errors";
 import { useOnlineAgain } from "../../lib/net";
@@ -47,6 +53,8 @@ import {
   type Staff,
   type Suggestion,
 } from "../../lib/jobs";
+import { listJobPhotos } from "../../lib/photos";
+import { JobBattery } from "../../screens/JobBattery";
 import { JobPayments } from "../../screens/JobPayments";
 import { JobPhotos } from "../../screens/JobPhotos";
 import { useGarage } from "../../state/session";
@@ -135,7 +143,23 @@ export default function JobCard() {
       setBusy(false);
     }
   };
-  const move = (to: JobStatus) => run(() => moveStatus(job, to));
+  const fuel = job.asset?.attributes.fuel;
+  const moveNow = (to: JobStatus) => run(() => moveStatus(job, to));
+  /** Delivery asks once for what is missing (after photo, EV battery health). It never blocks. */
+  const move = async (to: JobStatus) => {
+    if (to !== "delivered") return moveNow(to);
+    const [photos, battery] = await Promise.all([
+      listJobPhotos(job.id).catch(() => null),
+      hasDriveBattery(fuel) ? listJobBattery(job.id).catch(() => null) : Promise.resolve([]),
+    ]);
+    const missing =
+      photos && battery ? deliveryChecks({ fuel, hasAfterPhoto: photos.some((p) => p.kind === "after"), hasBatteryReading: battery.length > 0 }) : [];
+    if (missing.length === 0) return moveNow(to);
+    Alert.alert(t("job.deliverCheckTitle"), missing.map((m) => t(`job.deliverCheck.${m}`)).join("\n"), [
+      { text: t("job.addFirst"), style: "cancel" },
+      { text: t("job.deliverAnyway"), onPress: () => void moveNow(to) },
+    ]);
+  };
   const waiting = !!job.pending && job.number === 0; // made offline, not on the server yet
   const isReceipt = job.status === "delivered" && job.receipt_no != null;
   const share = () =>
@@ -157,7 +181,7 @@ export default function JobCard() {
   const cancel = () =>
     Alert.alert(t("job.cancelJob"), t("job.cancelConfirm"), [
       { text: t("common.cancel"), style: "cancel" },
-      { text: t("common.yes"), style: "destructive", onPress: () => void move("cancelled") },
+      { text: t("common.yes"), style: "destructive", onPress: () => void moveNow("cancelled") },
     ]);
 
   const statusOptions = JOB_STATUSES.filter((s) => s !== "cancelled" && (s === job.status || canMoveJob(job.status, s, role))).map((s) => ({
@@ -200,7 +224,7 @@ export default function JobCard() {
         <CardHeader title={t("job.details")} action={open && !waiting ? { label: t("common.edit"), onPress: () => setMode({ kind: "details" }) } : undefined} />
         <Body>{job.complaint}</Body>
         {job.promised_at && open ? <Note>{t("job.promisedAt", { when: relTime(job.promised_at, t, lang) })}</Note> : null}
-        {job.odometer_km != null ? <Note>{`${t("job.odometer")}: ${num(job.odometer_km)}`}</Note> : null}
+        {job.odometer_km != null ? <Row label={t("job.odometer")} value={t("vehicle.km", { n: num(job.odometer_km) })} /> : null}
         {job.assigned_to && mechanicName(job.assigned_to) ? <Note>{t("job.assigned", { name: mechanicName(job.assigned_to) })}</Note> : null}
         {job.notes ? <Note>{job.notes}</Note> : null}
       </Card>
@@ -212,7 +236,13 @@ export default function JobCard() {
           <LineRow
             key={l.id}
             title={l.description}
-            subtitle={`${t(`job.kinds.${l.kind}`)} · ${lang === "ne" ? toNepaliDigits(String(l.qty)) : l.qty} × ${formatNpr(l.unit_price_paisa, lang)}`}
+            subtitle={[
+              t(`job.kinds.${l.kind}`),
+              l.part_source ? t(`job.sources.${l.part_source}`) : "",
+              `${lang === "ne" ? toNepaliDigits(String(l.qty)) : l.qty} × ${formatNpr(l.unit_price_paisa, lang)}`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
             amount={formatNpr(l.line_total_paisa, lang)}
             onPress={open && !l.pending ? () => setMode({ kind: "line", line: l }) : undefined}
           />
@@ -255,6 +285,7 @@ export default function JobCard() {
         </>
       ) : null}
 
+      {hasDriveBattery(fuel) ? <JobBattery job={job} canRemove={isBoss} /> : null}
       <JobPhotos job={job} />
         </>
       )}
@@ -290,6 +321,11 @@ function LineForm({ job, line, position, onDone }: { job: Job; line: JobLine | n
   const [description, setDescription] = useState(line?.description ?? "");
   const [qty, setQty] = useState(line ? String(line.qty) : "1");
   const [price, setPrice] = useState(line ? String(line.unit_price_paisa / 100) : "");
+  const [source, setSource] = useState<PartSource | undefined>(line?.part_source ?? undefined);
+  const [seller, setSeller] = useState(line?.seller_name ?? "");
+  const [brand, setBrand] = useState(line?.part_brand ?? "");
+  const [partNo, setPartNo] = useState(line?.part_number ?? "");
+  const [more, setMore] = useState(!!(line?.part_brand || line?.part_number));
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -305,7 +341,16 @@ function LineForm({ job, line, position, onDone }: { job: Job; line: JobLine | n
   }, [description, job.org_id, line]);
 
   async function save() {
-    const parsed = jobLineSchema.safeParse({ kind, description, qty, unitPrice: price });
+    const parsed = jobLineSchema.safeParse({
+      kind,
+      description,
+      qty,
+      unitPrice: price,
+      partSource: source,
+      sellerName: seller,
+      partBrand: brand,
+      partNumber: partNo,
+    });
     if (!parsed.success) {
       setError(t(`errors.${parsed.error.issues[0]?.message ?? "generic"}`));
       return;
@@ -352,6 +397,20 @@ function LineForm({ job, line, position, onDone }: { job: Job; line: JobLine | n
       ))}
       <Field label={t("job.qty")} value={qty} onChangeText={setQty} keyboardType="decimal-pad" maxLength={7} />
       <Field label={t("job.price")} value={price} onChangeText={setPrice} keyboardType="decimal-pad" maxLength={12} />
+      {kind === "part" ? (
+        <>
+          <Choices label={t("job.partSource")} options={PART_SOURCES.map((p) => ({ value: p, label: t(`job.sources.${p}`) }))} value={source} onChange={setSource} />
+          {sourceHasSeller(source) ? <Field label={t("job.seller")} value={seller} onChangeText={setSeller} maxLength={80} /> : null}
+          {more ? (
+            <>
+              <Field label={t("job.brand")} value={brand} onChangeText={setBrand} maxLength={40} />
+              <Field label={t("job.partNumber")} value={partNo} onChangeText={setPartNo} autoCapitalize="characters" autoCorrect={false} maxLength={40} />
+            </>
+          ) : (
+            <Button variant="link" title={t("job.moreDetails")} onPress={() => setMore(true)} />
+          )}
+        </>
+      ) : null}
       {error ? <Note tone="danger">{error}</Note> : null}
       <Button title={t("common.save")} onPress={save} busy={busy} />
       {line ? <Button variant="link" title={t("job.deleteLine")} onPress={remove} /> : null}

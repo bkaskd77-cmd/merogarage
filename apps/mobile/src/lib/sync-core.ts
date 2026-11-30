@@ -1,4 +1,4 @@
-import { isOpenStatus, lineTotalPaisa, type JobStatus, type LineKind, type VehicleAttributes } from "@garage/core";
+import { isOpenStatus, lineTotalPaisa, type JobStatus, type LineKind, type PartSource, type VehicleAttributes } from "@garage/core";
 import type { Job, JobLine, JobListRow } from "./jobs";
 import type { Vehicle, VehicleRow } from "./vehicles";
 
@@ -34,7 +34,9 @@ export type JobCreatePayload = {
   customerName: string;
   customerPhone: string;
 };
-export type LineAddPayload = { id: string; jobId: string; kind: LineKind; description: string; qty: number; unitPricePaisa: number; position: number };
+/** Part details (Foundations F6) are optional: changes saved by older app versions have none. */
+export type LinePartDetails = { partSource?: PartSource; sellerName?: string; partBrand?: string; partNumber?: string };
+export type LineAddPayload = { id: string; jobId: string; kind: LineKind; description: string; qty: number; unitPricePaisa: number; position: number } & LinePartDetails;
 export type JobStatusPayload = { jobId: string; from: JobStatus; to: JobStatus };
 
 type Base = { seq: number; status: "pending" | "failed"; error: string | null; createdAt: number };
@@ -186,6 +188,10 @@ export function overlayLines(lines: readonly JobLine[], jobId: string, items: re
       qty: i.payload.qty,
       unit_price_paisa: i.payload.unitPricePaisa,
       line_total_paisa: lineTotalPaisa(i.payload.qty, i.payload.unitPricePaisa),
+      part_source: i.payload.partSource ?? null,
+      seller_name: i.payload.sellerName ?? null,
+      part_brand: i.payload.partBrand ?? null,
+      part_number: i.payload.partNumber ?? null,
       pending: true,
     }));
   return [...lines, ...extra];

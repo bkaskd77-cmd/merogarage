@@ -2,10 +2,12 @@ import {
   addDays,
   adToBs,
   can,
+  chassisKey,
   customDateOk,
   customReminderSchema,
   formatBs,
   formatNpr,
+  hasDriveBattery,
   nepalToday,
   vehicleDateGetsReminder,
   vehicleDateKey,
@@ -25,9 +27,10 @@ import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Alert, Linking } from "react-native";
+import { listVehicleBattery, type BatteryReading } from "../../lib/battery";
 import { errorKey } from "../../lib/errors";
 import { useOnlineAgain } from "../../lib/net";
-import { nationalPhone, plateText, relTime, uiLang, vehicleLine } from "../../lib/format";
+import { bsDate, nationalPhone, plateText, relTime, uiLang, vehicleLine } from "../../lib/format";
 import { listVehicleJobs, type VehicleJobRow } from "../../lib/jobs";
 import {
   addCustomReminder,
@@ -58,6 +61,7 @@ export default function VehiclePage() {
   const [rems, setRems] = useState<VehicleReminder[]>([]);
   const [consent, setConsent] = useState<boolean | null>(null);
   const [pickService, setPickService] = useState(false);
+  const [battery, setBattery] = useState<BatteryReading[]>([]);
 
   const reload = useCallback(async () => {
     try {
@@ -69,6 +73,7 @@ export default function VehiclePage() {
       ]);
       setJobs(history);
       setRems(reminders);
+      setBattery(hasDriveBattery(vehicle?.attributes.fuel) ? await listVehicleBattery(id).catch(() => []) : []);
       setConsent(vehicle?.customer ? await getVehicleConsent(vehicle.customer.id).catch(() => null) : null);
       setV(vehicle);
     } catch (e) {
@@ -210,8 +215,24 @@ export default function VehiclePage() {
       <Card>
         <CardHeader title={t("vehicle.title")} action={v.pending ? undefined : { label: t("common.edit"), onPress: () => setMode("edit") }} />
         <Note>{[vehicleLine(v.attributes, t), v.attributes.fuel ? t(`vehicle.fuels.${v.attributes.fuel}`) : ""].filter(Boolean).join(" · ") || "—"}</Note>
+        {v.attributes.chassis_no ? <Note>{`${t("vehicle.chassisShort")}: ${v.attributes.chassis_no}`}</Note> : null}
         {v.notes ? <Note>{v.notes}</Note> : null}
       </Card>
+      {hasDriveBattery(v.attributes.fuel) && !v.pending ? (
+        <Card>
+          <CardHeader title={t("battery.title")} />
+          {battery.length === 0 ? <Note>{t("battery.none")}</Note> : null}
+          {battery.map((b) => (
+            <LineRow
+              key={b.id}
+              title={`${num(b.soh_pct)}%`}
+              subtitle={[t(`battery.methods.${b.method}`), bsDate(b.read_at, lang)].join(" · ")}
+              amount="›"
+              onPress={() => router.push({ pathname: "/job/[id]", params: { id: b.job_id } })}
+            />
+          ))}
+        </Card>
+      ) : null}
       <Card>
         <CardHeader title={t("vehicle.history")} />
         {jobs.length === 0 ? <Note>{t("vehicle.noJobs")}</Note> : null}
@@ -219,7 +240,9 @@ export default function VehiclePage() {
           <LineRow
             key={j.id}
             title={`#${j.number} · ${j.complaint}`}
-            subtitle={[t(`job.statuses.${j.status}`), relTime(j.created_at, t, lang)].join(" · ")}
+            subtitle={[t(`job.statuses.${j.status}`), relTime(j.created_at, t, lang), j.odometer_km != null ? t("vehicle.km", { n: num(j.odometer_km) }) : ""]
+              .filter(Boolean)
+              .join(" · ")}
             amount={j.total_paisa > 0 ? formatNpr(j.total_paisa, lang) : "›"}
             onPress={() => router.push({ pathname: "/job/[id]", params: { id: j.id } })}
           />
@@ -237,6 +260,7 @@ function EditVehicle({ v, onDone }: { v: Vehicle; onDone: () => void }) {
   const [fuel, setFuel] = useState<Fuel>(v.attributes.fuel ?? "petrol");
   const [make, setMake] = useState(v.attributes.make ?? "");
   const [model, setModel] = useState(v.attributes.model ?? "");
+  const [chassis, setChassis] = useState(v.attributes.chassis_no ?? "");
   const [notes, setNotes] = useState(v.notes ?? "");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -246,9 +270,12 @@ function EditVehicle({ v, onDone }: { v: Vehicle; onDone: () => void }) {
     const a = vehicleAttributesSchema.safeParse({ kind, fuel, make: make.trim() || undefined, model: model.trim() || undefined });
     if (!p.success) return setError(t("errors.plate.invalid"));
     if (!a.success) return setError(t("errors.vehicle.invalid"));
+    const chassisNo = chassis.trim() ? chassisKey(chassis) : null;
+    if (chassis.trim() && !chassisNo) return setError(t("errors.vehicle.chassis"));
     setBusy(true);
     try {
-      await updateVehicle(v.id, { identifier_raw: p.data.raw, attributes: a.data, notes: notes.trim() || null });
+      // Empty removes the chassis number (null); the dates are kept by the database.
+      await updateVehicle(v.id, { identifier_raw: p.data.raw, attributes: { ...a.data, chassis_no: chassisNo }, notes: notes.trim() || null });
       onDone();
     } catch (e) {
       setError(t(errorKey(e)));
@@ -263,6 +290,8 @@ function EditVehicle({ v, onDone }: { v: Vehicle; onDone: () => void }) {
       <Choices label={t("vehicle.fuel")} options={FUELS.map((f) => ({ value: f, label: t(`vehicle.fuels.${f}`) }))} value={fuel} onChange={setFuel} />
       <Field label={t("vehicle.make")} value={make} onChangeText={setMake} maxLength={40} />
       <Field label={t("vehicle.model")} value={model} onChangeText={setModel} maxLength={60} />
+      <Field label={t("vehicle.chassis")} value={chassis} onChangeText={setChassis} autoCapitalize="characters" autoCorrect={false} maxLength={30} />
+      <Note>{t("vehicle.chassisHelp")}</Note>
       <Field label={t("common.notes")} value={notes} onChangeText={setNotes} maxLength={500} multiline />
       {error ? <Note tone="danger">{error}</Note> : null}
       <Button title={t("common.save")} onPress={save} busy={busy} />

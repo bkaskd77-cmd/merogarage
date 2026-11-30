@@ -83,6 +83,12 @@ describe("overlayLines / overlayOpenJobs", () => {
     expect(overlayLines([], "j1", items).map((l) => l.id)).toEqual(["l1"]);
     expect(overlayLines([{ id: "l1", kind: "part", description: "Oil", qty: 2, unit_price_paisa: 50000, line_total_paisa: 100000 }], "j1", items).length).toBe(1);
   });
+  it("shows the part source of a waiting line; older waiting lines have none", () => {
+    const withSource: QueueItem = { ...line("l5", "j5"), payload: { ...line("l5", "j5").payload, partSource: "local_seller", sellerName: "Shrestha Parts" } } as QueueItem;
+    const [a, b] = overlayLines([], "j5", [withSource, line("l6", "j5")]);
+    expect(a).toMatchObject({ part_source: "local_seller", seller_name: "Shrestha Parts", part_brand: null });
+    expect(b).toMatchObject({ part_source: null, seller_name: null });
+  });
   it("puts offline-made jobs on top and drops jobs delivered offline", () => {
     const items = [create("new1"), status("r2", "ready", "delivered"), line("l", "r1", 1000, 1)];
     const out = overlayOpenJobs([row("r1"), row("r2", "ready")], items, ORG);

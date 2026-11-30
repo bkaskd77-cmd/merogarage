@@ -1,6 +1,6 @@
 # Foundations spec (F1–F6)
 
-Owner: Claude (PM/architect) · Reviewer/approver: you · Status: **Approved 30 Nov 2026, building Part 1** · 30 Nov 2026
+Owner: Claude (PM/architect) · Reviewer/approver: you · Status: **Approved 30 Nov 2026; Part 1 merged, building Part 2** · 30 Nov 2026
 From: `docs/blueprint/platform-blueprint.md` §7 (approved). These six foundations come before any new stakeholder module. They change the inside of the system more than the screens; garages keep working exactly as today (no-break rule).
 
 ## Build in 4 reviewed parts
@@ -38,6 +38,14 @@ Done when: types/status tables with RLS + tests; old app versions still work; sw
 - **F4 chassis number:** optional on the vehicle (validated format), stored as a normalised key on the cross-garage vehicle record (no personal data), so the vehicle stays the same when its plate changes (embossed plates, transfers). Plate rules (Devanagari + English) unchanged.
 
 Done when: fields in app + database + tests; old jobs unaffected; reports/exports include them; nothing shared across garages yet.
+
+**Built (30 Nov 2026, branch `f2-capture`):** migrations 019–020; 41 database tests (and the jobs, offline, vehicles and reminder-date tests re-run: all pass); core `capture.ts` with tests.
+- **Chassis:** optional on the vehicle (Edit vehicle), stored in one form (`ME4JC4512AB`). The cross-garage vehicle record now matches by chassis first, else plate, so a plate change keeps the same vehicle. Still no personal data there and apps still can't read it. "Hybrid" added as a fuel.
+- **Part source:** on part lines (genuine from dealer · local shop · customer brought it · used · not known), seller name where it fits, brand and part number behind "+ Brand, part number". Works offline too. Not shown on the customer's link page.
+- **Battery health:** card on EV/hybrid jobs (percent, how it was read, tester name); history on the vehicle page; owner/manager can remove a wrong reading (logged), nobody edits. Needs internet, like photos.
+- **Delivery question:** when a job is delivered without an after photo (or, on EVs, without a battery reading), the app asks once: "Add it first" or "Deliver now". It never blocks.
+- **Odometer:** shown as a row on the job and in the vehicle's job history.
+- **Not yet:** there are no reports/exports in the app yet; they will include these fields when they come.
 
 ## Part 3 — F5: locked documents with QR check
 - **Documents table** for estimates, receipts (today's receipt numbers move in, numbers unchanged), later quotes, bills and certificates: kind, series, number per business per Nepali fiscal year (from Shrawan 1), issued by/at, a frozen copy of what was issued, status issued/cancelled with reason; **never edited or deleted**.

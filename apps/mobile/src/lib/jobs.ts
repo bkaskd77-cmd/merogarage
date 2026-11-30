@@ -1,4 +1,4 @@
-import { OPEN_STATUSES, type JobLineInput, type VehicleAttributes, type JobStatus, type LineKind, type NewJobInput, type Role } from "@garage/core";
+import { OPEN_STATUSES, type JobLineInput, type VehicleAttributes, type JobStatus, type LineKind, type NewJobInput, type PartSource, type Role } from "@garage/core";
 import { supabase } from "./supabase";
 import { cached, isOffline, markOnline } from "./net";
 import { isNetworkError } from "./offline-core";
@@ -46,12 +46,12 @@ async function listOpenJobsLive(orgId: string): Promise<JobListRow[]> {
   return (data ?? []) as unknown as JobListRow[];
 }
 
-export type VehicleJobRow = { id: string; number: number; status: JobStatus; complaint: string; total_paisa: number; created_at: string };
+export type VehicleJobRow = { id: string; number: number; status: JobStatus; complaint: string; total_paisa: number; created_at: string; odometer_km?: number | null };
 
 async function listVehicleJobsLive(assetId: string): Promise<VehicleJobRow[]> {
   const { data, error } = await supabase
     .from("jobs")
-    .select("id, number, status, complaint, total_paisa, created_at")
+    .select("id, number, status, complaint, total_paisa, created_at, odometer_km")
     .eq("asset_id", assetId)
     .order("created_at", { ascending: false })
     .range(0, 19);
@@ -110,12 +110,17 @@ export type JobLine = {
   qty: number;
   unit_price_paisa: number;
   line_total_paisa: number;
+  /** Part details (Foundations F6); missing on copies saved by older app versions. */
+  part_source?: PartSource | null;
+  seller_name?: string | null;
+  part_brand?: string | null;
+  part_number?: string | null;
 };
 
 async function getJobLinesLive(jobId: string): Promise<JobLine[]> {
   const { data, error } = await supabase
     .from("job_lines")
-    .select("id, kind, description, qty, unit_price_paisa, line_total_paisa")
+    .select("id, kind, description, qty, unit_price_paisa, line_total_paisa, part_source, seller_name, part_brand, part_number")
     .eq("job_id", jobId)
     .order("position")
     .order("created_at");
@@ -201,7 +206,19 @@ export async function approveInPerson(id: string, version: number) {
 /** Add a work/parts line: at once when online, else saved on the phone (in order behind this job's other changes). */
 export async function addLineAnywhere(jobId: string, line: JobLineInput, position: number) {
   await ensureQueue();
-  const p: LineAddPayload = { id: newId(), jobId, kind: line.kind, description: line.description, qty: line.qty, unitPricePaisa: line.unitPricePaisa, position };
+  const p: LineAddPayload = {
+    id: newId(),
+    jobId,
+    kind: line.kind,
+    description: line.description,
+    qty: line.qty,
+    unitPricePaisa: line.unitPricePaisa,
+    position,
+    ...(line.partSource ? { partSource: line.partSource } : {}),
+    ...(line.sellerName ? { sellerName: line.sellerName } : {}),
+    ...(line.partBrand ? { partBrand: line.partBrand } : {}),
+    ...(line.partNumber ? { partNumber: line.partNumber } : {}),
+  };
   if (!isOffline() && !hasPendingForJob(queueItems(), jobId)) {
     try {
       await sendLineAdd(p);
@@ -235,7 +252,16 @@ export async function moveStatus(job: { id: string; status: JobStatus }, to: Job
 export async function updateLine(lineId: string, line: JobLineInput) {
   const { error } = await supabase
     .from("job_lines")
-    .update({ kind: line.kind, description: line.description, qty: line.qty, unit_price_paisa: line.unitPricePaisa })
+    .update({
+      kind: line.kind,
+      description: line.description,
+      qty: line.qty,
+      unit_price_paisa: line.unitPricePaisa,
+      part_source: line.partSource ?? null,
+      seller_name: line.sellerName ?? null,
+      part_brand: line.partBrand ?? null,
+      part_number: line.partNumber ?? null,
+    })
     .eq("id", lineId);
   if (error) throw error;
 }

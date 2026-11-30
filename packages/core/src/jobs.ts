@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PART_SOURCES, sourceHasSeller, type PartSource } from "./capture";
 import { toAsciiDigits } from "./digits";
 import { rupeesToPaisa, type Paisa } from "./money";
 import type { Role } from "./roles";
@@ -74,6 +75,15 @@ export function jobTotals(lines: ReadonlyArray<{ qty: number; unitPricePaisa: Pa
 /** Quick complaint chips on the New job screen (labels are in i18n: job.complaints.*). */
 export const COMPLAINT_CHIPS = ["servicing", "engine_oil", "brakes", "chain_sprocket", "tyre", "battery", "electrical", "clutch", "noise"] as const;
 
+/** Optional text: trimmed, empty → undefined, at most `max` characters. */
+const optionalText = (max: number, message: string) =>
+  z
+    .string()
+    .trim()
+    .max(max, message)
+    .optional()
+    .transform((v) => v || undefined);
+
 export const jobLineSchema = z.object({
   kind: z.enum(LINE_KINDS),
   description: z.string().trim().min(1, "line.description").max(120, "line.description"),
@@ -93,7 +103,22 @@ export const jobLineSchema = z.object({
     }
     return p;
   }),
-}).transform(({ unitPrice, ...rest }) => ({ ...rest, unitPricePaisa: unitPrice }));
+  /** Foundations F6: where a part came from (part lines only, all optional). */
+  partSource: z.enum(PART_SOURCES).optional(),
+  sellerName: optionalText(80, "line.seller"),
+  partBrand: optionalText(40, "line.brand"),
+  partNumber: optionalText(40, "line.partNumber"),
+}).transform(({ unitPrice, partSource, sellerName, partBrand, partNumber, ...rest }) => {
+  const part = rest.kind === "part" ? { partSource, sellerName: sourceHasSeller(partSource) ? sellerName : undefined, partBrand, partNumber } : {};
+  // Only keys with a value, so lines without part details look exactly as before.
+  const extra = Object.fromEntries(Object.entries(part).filter(([, v]) => v !== undefined)) as {
+    partSource?: PartSource;
+    sellerName?: string;
+    partBrand?: string;
+    partNumber?: string;
+  };
+  return { ...rest, unitPricePaisa: unitPrice, ...extra };
+});
 export type JobLineInput = z.infer<typeof jobLineSchema>;
 
 const optionalInt = (max: number) =>

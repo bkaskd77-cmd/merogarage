@@ -75,7 +75,11 @@ async function getVehicleLive(id: string): Promise<Vehicle | null> {
   return data as Vehicle | null;
 }
 
-export async function updateVehicle(id: string, patch: { identifier_raw: string; attributes: VehicleAttributes; notes: string | null }) {
+/** attributes.chassis_no: null removes it; left out keeps it (the database does the same for older apps). */
+export async function updateVehicle(
+  id: string,
+  patch: { identifier_raw: string; attributes: Omit<VehicleAttributes, "chassis_no"> & { chassis_no?: string | null }; notes: string | null },
+) {
   const { error } = await supabase.from("assets").update(patch).eq("id", id);
   if (error) throw error;
 }
