@@ -1,6 +1,6 @@
 # Step 7 spec: Release readiness, then pilot and Google Play
 
-Owner: Claude (PM/architect) · Reviewer/approver: you · Status: **Approved, building Part A** · 30 Nov 2026
+Owner: Claude (PM/architect) · Reviewer/approver: you · Status: **Part A merged; Part B built and live, in review** · 30 Nov 2026
 Goal (from `mvp.md` §4, `VALIDATION.md`): real garages use MeroGarage every week, and we measure whether it helps.
 **Owner decision (30 Nov):** finish the full development first, then release on **Google Play for everybody**. The pilot starts when real login codes work (business + SMS provider decided later).
 
@@ -37,7 +37,7 @@ Automatic paid SMS reminders (after the provider) · web dashboard · subscripti
 
 ## 6. Done when
 - [ ] Security review done and fixed (Part A).
-- [ ] Link page live on Cloudflare; old Vercel use stopped (Part B).
+- [x] Link page live on Cloudflare at https://merogarage-link.merogarage.workers.dev (tested live: view, approve, please call, bad link → 404, security headers); Vercel never used, Next.js app removed (Part B).
 - [ ] Live project ready, encrypted daily backup running, restore drill passed (Part C).
 - [ ] Privacy policy, terms, help and pilot report ready (Part D).
 - [ ] Real login codes work on a Nepali number (Part E).

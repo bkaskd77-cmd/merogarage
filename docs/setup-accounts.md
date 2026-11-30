@@ -39,7 +39,9 @@ Supabase → your project → **Authentication → Hooks** → **Add hook** → 
    If the phone can't connect, use `npx expo start --tunnel` instead.
 3. Scan the QR code with Expo Go. Log in with `9800000001` and your code, then create a test garage.
 
-## Step 7 Part B: Cloudflare for the customer link page (free plan, business use allowed)
+## Step 7 Part B: Cloudflare for the customer link page (free plan, business use allowed) — DONE 30 Nov
+Live at **https://merogarage-link.merogarage.workers.dev** (Worker `merogarage-link`, subdomain `merogarage`). The app reads it from `EXPO_PUBLIC_LINK_BASE_URL` (local `.env.local` + EAS "preview" environment).
+
 1. Create a free account at **dash.cloudflare.com** (your email), and turn on **2FA**.
 2. In **Workers & Pages**, choose your free **workers.dev subdomain** (for example `merogarage`). The page will live at `https://merogarage-link.<subdomain>.workers.dev`.
 3. Claude starts `wrangler login` in a terminal tab: a browser window opens, you sign in and click **Allow**.
