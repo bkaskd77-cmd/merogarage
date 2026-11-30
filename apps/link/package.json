@@ -1,0 +1,20 @@
+{
+  "name": "@garage/link",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Customer link page (estimate/receipt, no login) on Cloudflare Workers.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src test",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@garage/core": "*"
+  },
+  "devDependencies": {
+    "typescript": "~5.8.3",
+    "vitest": "^3.2.4"
+  }
+}

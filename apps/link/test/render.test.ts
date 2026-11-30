@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { escapeHtml, relTime, renderJobPage, renderNotFound, type PublicJob } from "../src/lib/render";
+import { escapeHtml, relTime, renderJobPage, renderNotFound, type PublicJob } from "../src/render";
 
 const now = new Date("2026-11-29T10:00:00Z"); // 15:45 in Nepal
 

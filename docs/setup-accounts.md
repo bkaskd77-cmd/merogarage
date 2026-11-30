@@ -39,16 +39,12 @@ Supabase → your project → **Authentication → Hooks** → **Add hook** → 
    If the phone can't connect, use `npx expo start --tunnel` instead.
 3. Scan the QR code with Expo Go. Log in with `9800000001` and your code, then create a test garage.
 
-## Step 3 Part B: Vercel for the estimate link page (when you're ready)
-1. vercel.com → **Add New → Project** → import the GitHub repo **merogarage**.
-2. Project name: `merogarage-link`. **Root Directory: `apps/web`** (framework: Next.js, detected).
-3. **Environment Variables** (both are public values, the same ones the app uses):
-   - `SUPABASE_URL` = `https://ybxxbgfhfckjghmdtqna.supabase.co`
-   - `SUPABASE_PUBLISHABLE_KEY` = copy from Supabase → Project Settings → API Keys → **Publishable key**. Never the secret key.
-4. **Deploy**, and turn on **2FA** for your Vercel account.
-5. Tell me the address (for example `https://merogarage-link.vercel.app`). I'll put it in the app so the Share button works.
-
-Note: Vercel's free (Hobby) plan is for non-commercial use, which is fine while we test. Before real garages use it (pilot), we must choose a paid plan or another host. I'll bring options then.
+## Step 7 Part B: Cloudflare for the customer link page (free plan, business use allowed)
+1. Create a free account at **dash.cloudflare.com** (your email), and turn on **2FA**.
+2. In **Workers & Pages**, choose your free **workers.dev subdomain** (for example `merogarage`). The page will live at `https://merogarage-link.<subdomain>.workers.dev`.
+3. Claude starts `wrangler login` in a terminal tab: a browser window opens, you sign in and click **Allow**.
+4. Claude deploys the page and sets its two public values as Wrangler secrets (never shown or committed), then puts the address into the app so the Share button works.
+Note: Cloudflare recommends a custom domain for business-critical sites; the workers.dev address is fine for the pilot, a real domain later.
 
 ## Step 6 Part D: test APK (installed app, for real speed numbers)
 1. **Sign in to Expo** in the terminal (Claude starts `npx.cmd eas-cli@latest login` in a terminal tab; you type your Expo email/username and password there). Turn on **2FA** for your Expo account.
@@ -62,6 +58,5 @@ Note: Vercel's free (Hobby) plan is for non-commercial use, which is fine while 
 
 ## Later (I'll tell you when)
 - **Expo:** project for Android builds (Step 2–3).
-- **Vercel:** for the customer link pages (Step 3).
 - **SMS channel:** open decision (bulk SMS or not, which provider; not Twilio). Decide before Step 5.
 - **merogarage-prod** Supabase project in **Mumbai**, separate from dev, with the chosen SMS channel and **no** test numbers or block hook (before the pilot, Step 7).

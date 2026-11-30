@@ -1,0 +1,12 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "merogarage-link",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "send_metrics": false,
+  // No request logs: link URLs contain the customer's private token.
+  "observability": { "enabled": false }
+  // SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY come from Wrangler secrets (production)
+  // and from .dev.vars (local, never committed). See .dev.vars.example.
+}

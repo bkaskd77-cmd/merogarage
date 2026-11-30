@@ -39,3 +39,9 @@ Thumbs.db
 
 # Excel lock files
 ~$*
+
+# Cloudflare Workers local values (never commit)
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.wrangler/

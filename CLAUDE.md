@@ -7,7 +7,7 @@ Read **PLAN.md** (business), **BUILD-PLAN.md** (tech) and **VALIDATION.md** (fie
 Current phase: **Phase 1, building the MVP step by step** (see `docs/specs/mvp.md`). Field interviews were skipped by the owner; proof comes from the pilot (Step 7). Claude = PM/architect/builder; the owner reviews, picks options and sets credentials. Build one step, get it reviewed, then the next.
 
 ## Stack
-TypeScript everywhere. Expo (React Native, Android first) in `apps/mobile`, Next.js in `apps/web`, and Supabase (Postgres, Auth, Storage, Edge Functions) in `supabase/`. Shared pure logic lives in `packages/core`, validated with zod.
+TypeScript everywhere. Expo (React Native, Android first) in `apps/mobile`, the customer link page as a Cloudflare Worker in `apps/link`, and Supabase (Postgres, Auth, Storage, Edge Functions) in `supabase/`. Shared pure logic lives in `packages/core`, validated with zod.
 
 ## Domain glossary
 - **Garage / organization:** a tenant. Every org-scoped row has `org_id`.
@@ -43,7 +43,7 @@ TypeScript everywhere. Expo (React Native, Android first) in `apps/mobile`, Next
 - Every admin or support action goes in `audit_log`.
 - No personal data in logs, analytics or error reports (mask phones).
 - Photos and PDFs only through short-lived signed URLs. Public share tokens are long, random, revocable and expiring.
-- 2FA on GitHub, Supabase, Vercel, Expo and the SMS provider. Secrets only in dashboards/env. Run a secret scan in CI.
+- 2FA on GitHub, Supabase, Cloudflare, Expo and the SMS provider. Secrets only in dashboards/env. Run a secret scan in CI.
 - Dependency updates and audit in CI. `/security-review` plus a human review before every release.
 - Daily backups and a monthly restore drill.
 
@@ -74,6 +74,6 @@ TypeScript everywhere. Expo (React Native, Android first) in `apps/mobile`, Next
 - dev (mobile): `cd apps/mobile` then `npx expo start` (Expo Go; `--tunnel` if the phone can't connect)
 - all checks: `npm run check` (typecheck + lint + unit tests); bundle check: `npx expo export --platform android` in `apps/mobile`
 - plate normalizer: edit `packages/core/test/fixtures/plates.json` first, then `node scripts/gen-plate-sql-test.mjs` (regenerates the SQL test; CI fails if it's stale). TS (`packages/core/src/plate.ts`) and SQL (`private.plate_key`) must stay identical.
-- web (link page): `npm run dev --workspace @garage/web`; tests `npm test --workspace @garage/web`; needs `apps/web/.env.local` (SUPABASE_URL + SUPABASE_PUBLISHABLE_KEY, public values).
+- link page (Cloudflare Worker): `npm run dev --workspace @garage/link` (local, port 8787); tests `npm test --workspace @garage/link`; local values in `apps/link/.dev.vars` (see `.dev.vars.example`; SUPABASE_URL + SUPABASE_PUBLISHABLE_KEY, public values, never committed); live values are Wrangler secrets; deploy `npm run deploy --workspace @garage/link`.
 - db tests: CI runs `supabase test db`. Without Docker, convert a test with `node scripts/hosted-test.mjs <file>` and run it on the **dev** project (it rolls back and leaves nothing).
 - db migrate: add a file in `supabase/migrations/`, apply it to dev with the same name; never edit an applied migration (add a new one).

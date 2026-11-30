@@ -2,10 +2,18 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "web",
+      "name": "merogarage-link",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev", "--workspace", "@garage/web", "--", "--port", "3210"],
-      "port": 3210
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--workspace",
+        "@garage/link",
+        "--",
+        "--port",
+        "8787"
+      ],
+      "port": 8787
     }
   ]
 }
