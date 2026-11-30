@@ -32,7 +32,8 @@ export async function GET(req: Request, { params }: Ctx) {
 
 export async function POST(req: Request, { params }: Ctx) {
   const { token } = await params;
-  const form = await req.formData();
+  // A broken or non-form body is answered like any other bad request (never a crash page).
+  const form = await req.formData().catch(() => new FormData());
   const lang = form.get("lang") === "en" ? "en" : "ne";
   const answer = form.get("answer");
   const version = Number(form.get("version"));
