@@ -41,6 +41,12 @@
     ],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "0ee7ca48-6632-4960-a9dc-ddebc5e27949"
+      }
+    },
+    "owner": "bkaskds-team"
   }
 }
