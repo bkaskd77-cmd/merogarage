@@ -1,0 +1,64 @@
+# Foundations spec (F1–F6)
+
+Owner: Claude (PM/architect) · Reviewer/approver: you · Status: **Approved 30 Nov 2026, building Part 1** · 30 Nov 2026
+From: `docs/blueprint/platform-blueprint.md` §7 (approved). These six foundations come before any new stakeholder module. They change the inside of the system more than the screens; garages keep working exactly as today (no-break rule).
+
+## Build in 4 reviewed parts
+| Part | Foundations | Why this order |
+|---|---|---|
+| **1** | **F1** Business types, roles, verification, business switcher | Every permission and screen depends on it |
+| **2** | **F6** Structured capture on every job + **F4** chassis number | Data starts piling up from real use as early as possible |
+| **3** | **F5** Locked documents with QR check | Bills, quotes and certificates all need it |
+| **4** | **F2** Owner accounts + vehicle claim, **F3** consent ledger | The owner side opens cross-business sharing; needs F1, F4, F5 |
+
+Each part: migration (expand only) + RLS + SQL tests (incl. "garage B can't see A") + core rules with unit tests + screens + i18n + phone check.
+
+---
+
+## Part 1 — F1: business types, roles, verification, switcher
+**Today:** a business (`organizations`) has one `type` (always "garage"); staff roles are owner / manager / mechanic / cashier; the app always opens the first garage.
+
+**After:**
+- **Business types** per business, switched on separately: `garage` (default), `dealer_service` (authorised service centre), `used_dealer`, `parts_seller`, `fleet`. Each has a status: requested → verified (or rejected / suspended). The old `type` column stays for older app versions.
+- **Tabs follow types.** A garage-only business sees only garage tabs; switching on "parts seller" adds its tab later (Step 4). Data is never copied between types.
+- **Roles** stay per business; new roles only when a module needs them (e.g. parts desk in Step 4, fleet approver in Step 3). Permissions are checked in the database, the app only hides buttons.
+- **Verification** of a business (to be visible to *other* businesses): what was checked (PAN, shop photo, brand authorisation for dealer service), by whom, when; audited. Until verified, a business works normally for itself but is invisible to others.
+- **Business switcher:** a person in several businesses picks one; screens, saved copy and offline queue stay separate per business.
+- **Admin:** MeroGarage staff verify businesses through secured database functions (service side only), logged in the audit trail; an admin screen comes later.
+
+Done when: types/status tables with RLS + tests; old app versions still work; switcher on the phone; a garage can request another type (e.g. parts seller) and see "waiting for verification"; verification only by our staff, audited.
+
+## Part 2 — F6 + F4: structured capture and vehicle identity
+- **Odometer** at job intake (already a field) shown more prominently; at delivery the next-service suggestion can use it later.
+- **Battery health (EVs and hybrids):** asked on EV jobs, may be skipped (owner decision); readings with percent (SoH), method (vehicle display / BMS app / tester), device name, who read it, when; attached to the job and the vehicle; history per vehicle.
+- **Part source on each part line:** genuine from dealer · local seller (with seller name, later a linked seller business) · customer brought it · used/reconditioned · unknown; optional brand and part number.
+- **Photos:** before/after/damage kinds already exist; prompt for before/after on delivery (optional).
+- **F4 chassis number:** optional on the vehicle (validated format), stored as a normalised key on the cross-garage vehicle record (no personal data), so the vehicle stays the same when its plate changes (embossed plates, transfers). Plate rules (Devanagari + English) unchanged.
+
+Done when: fields in app + database + tests; old jobs unaffected; reports/exports include them; nothing shared across garages yet.
+
+## Part 3 — F5: locked documents with QR check
+- **Documents table** for estimates, receipts (today's receipt numbers move in, numbers unchanged), later quotes, bills and certificates: kind, series, number per business per Nepali fiscal year (from Shrawan 1), issued by/at, a frozen copy of what was issued, status issued/cancelled with reason; **never edited or deleted**.
+- **QR check page** on our Cloudflare page: scanning shows "genuine document from <garage>, issued <BS date>, status" — minimal details, no customer data.
+- Built to IRD's billing rules (sequence without gaps, no delete, cancellation records, audit log) so we can apply for IRD certification later. Wording stays "Estimate" / "Receipt" (never "Tax Invoice").
+- PDF of estimate/receipt (Noto Sans Devanagari) to share or print.
+
+Done when: documents + QR page + PDF; receipts on the link page unchanged for customers; tests for numbering, no-edit, cancel; tax-adviser question noted.
+
+## Part 4 — F2 + F3: vehicle owners and consent
+- **Owner account:** a person signs in with their own phone (same login). Separate from any garage's customer record; the garage's customers stay the garage's.
+- **Claim a vehicle:** from a job link or receipt ("Save to my MeroGarage"); auto-verified when the owner's phone matches that garage's customer phone, otherwise the garage confirms.
+- **What the owner sees** (owner decision): their own vehicles, the jobs where *they* were the customer **at any garage on MeroGarage**, renewal dates; never a previous owner's jobs without that owner's consent.
+- **Consent ledger:** each consent records who gave it, to whom (a business or a purpose), what data, why, until when; withdraw anytime; **every share is logged**. Today's reminder consents move in unchanged.
+- **Uses later:** a new garage sees the vehicle's history (Step 2), certificates go to a bank or buyer (Step 5).
+
+Done when: owner sign-in and claim; consent ledger with expiry/withdraw/log; tests that nothing crosses businesses without a consent; Privacy Act duties listed for the lawyer check.
+
+## Not in the foundations
+Owner app screens beyond claim/records/consents (Step 2) · parts network (Step 4) · certificates (Step 5) · web dashboard · partner API · go-live work.
+
+## Owner decisions (30 Nov 2026)
+1. **Verification:** our team checks by hand at first (PAN, shop photo, dealer papers), logged; admin screen later.
+2. **Owner view:** owners automatically see **their own jobs at any garage** (where their phone was the customer); never a previous owner's jobs without that owner's consent.
+3. **Order:** the 4 parts as above.
+4. **Battery health:** asked on EV jobs, the mechanic may skip.

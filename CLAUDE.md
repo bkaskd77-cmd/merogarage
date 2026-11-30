@@ -4,7 +4,7 @@
 **MeroGarage** (मेरो ग्यारेज): software for Nepal's vehicle workshops (garages). Vehicles only. Non-vehicle repair belongs to the sister project **SajiloKaam**, which MeroGarage will connect to through an API. Keep the core generic and the API boundary clean. Phase 1 covers job cards, customers/vehicles, receipts, and **service reminders by SMS** in the garage's name. The long-term goal is a vehicle-care network: an owner app, parts ordering, vehicle-history and battery reports, and fleets. After that, the same engine serves other repair businesses.
 Read **PLAN.md** (business), **BUILD-PLAN.md** (tech) and **VALIDATION.md** (field test) before big changes.
 
-Current phase: **Phase 1, building the MVP step by step** (see `docs/specs/mvp.md`). Field interviews were skipped by the owner; proof comes from the pilot (Step 7). Claude = PM/architect/builder; the owner reviews, picks options and sets credentials. Build one step, get it reviewed, then the next.
+Current phase: **Platform build: foundations first, then stakeholder modules** (see `docs/blueprint/platform-blueprint.md`, approved 30 Nov 2026; research in `docs/research/`). MVP Steps 1–6 are done; go-live/pilot work (Step 7 Parts C–F) waits until the owner asks. MeroGarage is a **bridge**: connect and record, never sell, hold stock or handle other businesses' money. Claude = PM/architect/builder; the owner reviews, picks options and sets credentials. Build one step, get it reviewed, then the next.
 
 ## Stack
 TypeScript everywhere. Expo (React Native, Android first) in `apps/mobile`, the customer link page as a Cloudflare Worker in `apps/link`, and Supabase (Postgres, Auth, Storage, Edge Functions) in `supabase/`. Shared pure logic lives in `packages/core`, validated with zod.

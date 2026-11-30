@@ -1,6 +1,6 @@
 # MVP spec: Garage App v1 (Phase 1)
 
-Owner: Claude (PM/architect) · Reviewer/approver: you · Status: **Draft for review** · 29 Nov 2026
+Owner: Claude (PM/architect) · Reviewer/approver: you · Status: **Steps 1–6 done; Step 7 waiting** — superseded by `docs/blueprint/platform-blueprint.md` for what comes next · 29 Nov 2026
 
 ## 1. Pain points (from desk research)
 

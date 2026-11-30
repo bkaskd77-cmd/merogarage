@@ -1,6 +1,6 @@
 # Step 7 spec: Release readiness, then pilot and Google Play
 
-Owner: Claude (PM/architect) · Reviewer/approver: you · Status: **Parts A and B merged** (C next) · 30 Nov 2026
+Owner: Claude (PM/architect) · Reviewer/approver: you · Status: **Parts A and B merged; Parts C–F waiting** (owner: platform foundations first, 30 Nov 2026) · 30 Nov 2026
 Goal (from `mvp.md` §4, `VALIDATION.md`): real garages use MeroGarage every week, and we measure whether it helps.
 **Owner decision (30 Nov):** finish the full development first, then release on **Google Play for everybody**. The pilot starts when real login codes work (business + SMS provider decided later).
 

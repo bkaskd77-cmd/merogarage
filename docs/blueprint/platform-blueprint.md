@@ -1,6 +1,6 @@
 # MeroGarage platform blueprint
 
-Owner: Claude (PM/architect) · Approver: you · Status: **Draft for review** · 30 Nov 2026
+Owner: Claude (PM/architect) · Approver: you · Status: **Approved 30 Nov 2026** · 30 Nov 2026
 Based on: `docs/research/2026-11-30-stakeholder-research.md` (all stakeholders, sources), `PLAN.md`, and the owner's decisions of 30 Nov 2026.
 
 ## 1. What we are building
