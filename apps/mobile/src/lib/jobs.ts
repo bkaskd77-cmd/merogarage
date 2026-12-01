@@ -1,4 +1,4 @@
-import { OPEN_STATUSES, type JobLineInput, type VehicleAttributes, type JobStatus, type LineKind, type NewJobInput, type PartSource, type Role } from "@garage/core";
+import { OPEN_STATUSES, type BatteryMethod, type JobLineInput, type VehicleAttributes, type JobStatus, type LineKind, type NewJobInput, type PartSource, type Role } from "@garage/core";
 import { supabase } from "./supabase";
 import { cached, isOffline, markOnline } from "./net";
 import { isNetworkError } from "./offline-core";
@@ -149,6 +149,7 @@ export async function createJobAnywhere(
   orgId: string,
   input: NewJobInput,
   show: { plateKey: string; attributes?: Partial<VehicleAttributes>; customerName: string; customerPhone?: string },
+  battery?: { sohPct: number; method: BatteryMethod },
 ): Promise<string> {
   await ensureQueue();
   const assetId = mapped(input.assetId);
@@ -166,6 +167,7 @@ export async function createJobAnywhere(
     customerId: mapped(input.customerId),
     customerName: show.customerName,
     customerPhone: show.customerPhone ?? "",
+    ...(battery ? { battery } : {}),
   };
   // A vehicle added offline must be sent first, so this job waits in line behind it.
   if (!isOffline() && !pendingVehicle(queueItems(), assetId)) {

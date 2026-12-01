@@ -1,4 +1,4 @@
-import { COMPLAINT_CHIPS, newJobSchema, type VehicleAttributes } from "@garage/core";
+import { BATTERY_METHODS, batteryReadingSchema, COMPLAINT_CHIPS, hasDriveBattery, newJobSchema, type BatteryMethod, type VehicleAttributes } from "@garage/core";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -17,7 +17,7 @@ export default function NewJob() {
   const { t, i18n } = useTranslation();
   const lang = uiLang(i18n.language);
   const garage = useGarage();
-  const params = useLocalSearchParams<{ assetId?: string; customerId?: string; plateKey?: string; customerName?: string }>();
+  const params = useLocalSearchParams<{ assetId?: string; customerId?: string; plateKey?: string; customerName?: string; fuel?: string }>();
   const [picked, setPicked] = useState<Picked | null>(
     params.assetId && params.customerId
       ? { assetId: params.assetId, customerId: params.customerId, plateKey: params.plateKey ?? "", customerName: params.customerName ?? "" }
@@ -26,6 +26,8 @@ export default function NewJob() {
   const [chips, setChips] = useState<Chip[]>([]);
   const [more, setMore] = useState("");
   const [odometer, setOdometer] = useState("");
+  const [soh, setSoh] = useState("");
+  const [sohMethod, setSohMethod] = useState<BatteryMethod>("vehicle_display");
   const [promised, setPromised] = useState<Promise_>("none");
   const [mechanic, setMechanic] = useState<string>("none");
   const [staff, setStaff] = useState<Staff[]>([]);
@@ -38,6 +40,7 @@ export default function NewJob() {
 
   if (!garage) return null;
   if (!picked) return <PickVehicle orgId={garage.orgId} onPick={setPicked} />;
+  const askBattery = hasDriveBattery(picked.attributes?.fuel ?? params.fuel);
 
   async function save() {
     if (!garage || !picked) return;
@@ -54,6 +57,12 @@ export default function NewJob() {
       setError(t(`errors.${parsed.error.issues[0]?.message ?? "generic"}`));
       return;
     }
+    // Battery health is optional: only checked when something was written.
+    const battery = askBattery && soh.trim() ? batteryReadingSchema.safeParse({ sohPct: soh, method: sohMethod }) : null;
+    if (battery && !battery.success) {
+      setError(t(`errors.${battery.error.issues[0]?.message ?? "generic"}`));
+      return;
+    }
     setError(null);
     setBusy(true);
     try {
@@ -62,7 +71,7 @@ export default function NewJob() {
         attributes: picked.attributes,
         customerName: picked.customerName,
         customerPhone: picked.customerPhone,
-      });
+      }, battery?.success ? { sohPct: battery.data.sohPct, method: battery.data.method } : undefined);
       router.replace({ pathname: "/job/[id]", params: { id } });
     } catch (e) {
       setError(t(errorKey(e)));
@@ -91,6 +100,19 @@ export default function NewJob() {
       <Card>
         <CardHeader title={t("job.details")} />
         <Field label={t("job.odometer")} value={odometer} onChangeText={setOdometer} keyboardType="number-pad" maxLength={7} />
+        {askBattery ? (
+          <>
+            <Field label={t("battery.sohOptional")} value={soh} onChangeText={setSoh} keyboardType="number-pad" maxLength={5} />
+            {soh.trim() ? (
+              <Choices
+                label={t("battery.method")}
+                options={BATTERY_METHODS.map((m) => ({ value: m, label: t(`battery.methods.${m}`) }))}
+                value={sohMethod}
+                onChange={setSohMethod}
+              />
+            ) : null}
+          </>
+        ) : null}
         <Choices
           label={t("job.promised")}
           options={(["none", "today", "tomorrow"] as const).map((p) => ({ value: p, label: t(`job.promisedOptions.${p}`) }))}

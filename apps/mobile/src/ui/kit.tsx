@@ -1,7 +1,7 @@
 import { router, useCanGoBack } from "expo-router";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNet } from "../lib/net";
 import { useQueue } from "../lib/queue";
@@ -32,29 +32,33 @@ export function Screen({ title, subtitle, back, right, fab, onBack, children }: 
   const insets = useSafeAreaInsets();
   const canGoBack = useCanGoBack();
   const canBack = !!onBack || (back ?? canGoBack);
+  // The keyboard must never cover the field being typed in. Android apps are edge-to-edge, so the window no
+  // longer shrinks for the keyboard: the whole screen gets bottom padding instead and the list scrolls to the field.
   return (
-    <SafeAreaView edges={["top", "left", "right"]} style={s.safe}>
-      {title ? (
-        <View style={s.bar}>
-          {canBack ? <IconButton icon="back" label={t("common.back")} onPress={onBack ?? (() => router.back())} plain /> : null}
-          <View style={s.barText}>
-            {subtitle ? <Text style={s.barSub}>{subtitle}</Text> : null}
-            <Text style={s.barTitle} numberOfLines={1} accessibilityRole="header">
-              {title}
-            </Text>
+    <KeyboardAvoidingView behavior="padding" style={s.flex}>
+      <SafeAreaView edges={["top", "left", "right"]} style={s.safe}>
+        {title ? (
+          <View style={s.bar}>
+            {canBack ? <IconButton icon="back" label={t("common.back")} onPress={onBack ?? (() => router.back())} plain /> : null}
+            <View style={s.barText}>
+              {subtitle ? <Text style={s.barSub}>{subtitle}</Text> : null}
+              <Text style={s.barTitle} numberOfLines={1} accessibilityRole="header">
+                {title}
+              </Text>
+            </View>
+            {right}
           </View>
-          {right}
-        </View>
-      ) : null}
-      <OfflineBar />
-      <ScrollView
-        contentContainerStyle={[s.container, { paddingBottom: (fab ? 96 : 24) + insets.bottom }]}
-        keyboardShouldPersistTaps="handled"
-      >
-        {children}
-      </ScrollView>
-      {fab}
-    </SafeAreaView>
+        ) : null}
+        <OfflineBar />
+        <ScrollView
+          contentContainerStyle={[s.container, { paddingBottom: (fab ? 96 : 24) + insets.bottom }]}
+          keyboardShouldPersistTaps="handled"
+        >
+          {children}
+        </ScrollView>
+        {fab}
+      </SafeAreaView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -352,6 +356,7 @@ export function Note({ children, tone = "muted" }: { children: ReactNode; tone?:
 }
 
 const s = StyleSheet.create({
+  flex: { flex: 1 },
   safe: { flex: 1, backgroundColor: theme.bg },
   bar: { backgroundColor: theme.card, borderBottomWidth: 1, borderBottomColor: theme.border, paddingHorizontal: 12, paddingVertical: 10, flexDirection: "row", alignItems: "center", gap: 8, minHeight: 64 },
   barText: { flex: 1, paddingHorizontal: 4 },

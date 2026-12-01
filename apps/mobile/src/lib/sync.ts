@@ -84,6 +84,8 @@ export async function sendJobCreate(p: JobCreatePayload) {
     p_promised_at: p.promisedAt,
     p_assigned_to: p.assignedTo,
     p_notes: p.notes,
+    // Only when written, so the call stays the same as before otherwise.
+    ...(p.battery ? { p_battery_soh: p.battery.sohPct, p_battery_method: p.battery.method } : {}),
   });
   if (error) throw error;
 }

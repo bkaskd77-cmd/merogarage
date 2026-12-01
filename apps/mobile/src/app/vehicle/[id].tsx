@@ -168,7 +168,7 @@ export default function VehiclePage() {
           onPress={() =>
             router.push({
               pathname: "/job/new",
-              params: { assetId: v.id, customerId: v.customer!.id, plateKey: v.identifier_key, customerName: v.customer!.name },
+              params: { assetId: v.id, customerId: v.customer!.id, plateKey: v.identifier_key, customerName: v.customer!.name, fuel: v.attributes.fuel ?? "" },
             })
           }
         />

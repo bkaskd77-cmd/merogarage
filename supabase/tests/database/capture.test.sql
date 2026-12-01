@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(41);
+select plan(46);
 
 create schema t;
 grant usage on schema t to authenticated, anon;
@@ -146,6 +146,18 @@ do $$ begin perform t.login('00000000-0000-0000-0000-0000000000a1'); end $$;
 do $$ begin delete from battery_readings where soh_pct = 92; end $$;
 select is((select count(*)::int from battery_readings where job_id = t.id('job2')), 4, 'the owner can remove a wrong reading');
 select ok(exists (select 1 from audit_log where org_id = t.id('orgA') and entity = 'battery_readings' and action = 'delete'), 'the removal is in the audit log');
+
+-- ---------------------------------------------------------------- battery health written with a new job (New job form)
+select is(public.sync_create_job('00000000-0000-4000-8000-000000000103', t.id('orgA'), t.id('ev'), 'Check-up', p_battery_soh => 88, p_battery_method => 'bms_app'),
+  '00000000-0000-4000-8000-000000000103'::uuid, 'a new EV job can carry a battery reading');
+select ok((select count(*) = 1 and min(soh_pct) = 88 and min(method) = 'bms_app' from battery_readings where job_id = '00000000-0000-4000-8000-000000000103'),
+  'the reading is saved with the job');
+select public.sync_create_job('00000000-0000-4000-8000-000000000103', t.id('orgA'), t.id('ev'), 'Check-up', p_battery_soh => 88, p_battery_method => 'bms_app');
+select is((select count(*)::int from battery_readings where job_id = '00000000-0000-4000-8000-000000000103'), 1, 'sent twice: still one reading');
+select lives_ok($$select public.sync_create_job('00000000-0000-4000-8000-000000000104', t.id('orgA'), t.id('pet'), 'Oil', p_battery_soh => 90)$$,
+  'a reading on a petrol vehicle never blocks the job');
+select ok((select exists (select 1 from jobs where id = '00000000-0000-4000-8000-000000000104')
+             and not exists (select 1 from battery_readings where job_id = '00000000-0000-4000-8000-000000000104')), '... the job opens without the reading');
 
 reset role;
 select lives_ok($$delete from organizations where id = t.id('orgA')$$, 'a whole business with readings and part details can be deleted');

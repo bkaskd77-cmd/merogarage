@@ -1,4 +1,4 @@
-import { isOpenStatus, lineTotalPaisa, type JobStatus, type LineKind, type PartSource, type VehicleAttributes } from "@garage/core";
+import { isOpenStatus, lineTotalPaisa, type BatteryMethod, type JobStatus, type LineKind, type PartSource, type VehicleAttributes } from "@garage/core";
 import type { Job, JobLine, JobListRow } from "./jobs";
 import type { Vehicle, VehicleRow } from "./vehicles";
 
@@ -27,6 +27,8 @@ export type JobCreatePayload = {
   promisedAt: string | null;
   assignedTo: string | null;
   notes: string | null;
+  /** Battery health written on the New job form (EVs/hybrids). Sent with the job. Missing on older saved changes. */
+  battery?: { sohPct: number; method: BatteryMethod };
   // only for showing the job before it is sent
   plateKey: string;
   attributes: Partial<VehicleAttributes>;

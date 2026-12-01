@@ -39,10 +39,11 @@ Done when: types/status tables with RLS + tests; old app versions still work; sw
 
 Done when: fields in app + database + tests; old jobs unaffected; reports/exports include them; nothing shared across garages yet.
 
-**Built (30 Nov 2026, branch `f2-capture`):** migrations 019–020; 41 database tests (and the jobs, offline, vehicles and reminder-date tests re-run: all pass); core `capture.ts` with tests.
+**Built (30 Nov 2026, branch `f2-capture`):** migrations 019–021; 46 database tests (and the jobs, offline, vehicles and reminder-date tests re-run: all pass); core `capture.ts` with tests.
 - **Chassis:** optional on the vehicle (Edit vehicle), stored in one form (`ME4JC4512AB`). The cross-garage vehicle record now matches by chassis first, else plate, so a plate change keeps the same vehicle. Still no personal data there and apps still can't read it. "Hybrid" added as a fuel.
 - **Part source:** on part lines (genuine from dealer · local shop · customer brought it · used · not known), seller name where it fits, brand and part number behind "+ Brand, part number". Works offline too. Not shown on the customer's link page.
-- **Battery health:** card on EV/hybrid jobs (percent, how it was read, tester name); history on the vehicle page; owner/manager can remove a wrong reading (logged), nobody edits. Needs internet, like photos.
+- **Battery health:** optional field on the New job form for EV/hybrid vehicles, next to the kilometres (owner, 1 Dec 2026), sent with the job so it also works offline (migration 021); plus a card on the job (percent, how it was read, tester name) and history on the vehicle page; owner/manager can remove a wrong reading (logged), nobody edits. The job card adds readings online only, like photos.
+- **Keyboard:** every screen now moves up when the keyboard opens, so the field being typed in stays visible (owner found it on the phone).
 - **Delivery question:** when a job is delivered without an after photo (or, on EVs, without a battery reading), the app asks once: "Add it first" or "Deliver now". It never blocks.
 - **Odometer:** shown as a row on the job and in the vehicle's job history.
 - **Not yet:** there are no reports/exports in the app yet; they will include these fields when they come.
