@@ -1,6 +1,6 @@
 # Foundations spec (F1–F6)
 
-Owner: Claude (PM/architect) · Reviewer/approver: you · Status: **Approved 30 Nov 2026; Parts 1–3 merged, building Part 4** · 30 Nov 2026
+Owner: Claude (PM/architect) · Reviewer/approver: you · Status: **Approved 30 Nov 2026; Parts 1–4 merged — foundations done (6 Dec 2026)** · 30 Nov 2026
 From: `docs/blueprint/platform-blueprint.md` §7 (approved). These six foundations come before any new stakeholder module. They change the inside of the system more than the screens; garages keep working exactly as today (no-break rule).
 
 ## Build in 4 reviewed parts
