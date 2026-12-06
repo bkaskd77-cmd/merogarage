@@ -168,3 +168,51 @@ describe("progress steps", () => {
     expect(renderJobPage(job({ status: "cancelled" }), "en", null, now)).not.toContain('class="steps"');
   });
 });
+
+describe("udharo confirmation on the receipt", () => {
+  const owing = job(
+    { status: "delivered", delivered_at: "2026-11-29T06:00:00Z", receipt_no: 7, paid_paisa: 100000, balance_paisa: 35000 },
+    { receipt: { number: 5, fiscal_year: 2083 }, confirmation: null, pay_days: [7, 15, 30] },
+  );
+  it("asks the customer to confirm the balance and pick 7, 15 or 30 days", () => {
+    const html = renderJobPage(owing, "en", null, now);
+    expect(html).toContain("I agree I still owe <strong>Rs 350</strong> to <strong>Ganesh Auto</strong> for job no. 12 (receipt R-5 · 2083/84).");
+    expect(html).toContain('<input type="hidden" name="answer" value="confirm"><input type="hidden" name="amount" value="35000">');
+    for (const d of [7, 15, 30]) expect(html).toContain(`<button name="days" value="${d}">${d} days</button>`);
+    expect(html.toLowerCase()).not.toContain("legally");
+    expect(html.toLowerCase()).not.toContain("binding");
+    expect(html).not.toContain("<script");
+  });
+  it("works in Nepali", () => {
+    const html = renderJobPage(owing, "ne", null, now);
+    expect(html).toContain("<strong>रु ३५०</strong>");
+    expect(html).toContain("रसिद R-५");
+    expect(html).toContain(">१५ दिन</button>");
+  });
+  it("escapes the garage name inside the sentence", () => {
+    const html = renderJobPage({ ...owing, garage: { name: "<b>Evil</b>", phone: "1" } }, "en", null, now);
+    expect(html).toContain("<strong>&lt;b&gt;Evil&lt;/b&gt;</strong>");
+    expect(html).not.toContain("<b>Evil");
+  });
+  it("shows the confirmation instead of the buttons once confirmed", () => {
+    const html = renderJobPage({ ...owing, confirmation: { amount_paisa: 35000, pay_by: "2026-12-14", confirmed_at: "2026-11-29T06:30:00Z" } }, "en", null, now);
+    expect(html).toContain("✓ You confirmed Rs 350 on 13 Mangsir 2083. Pay by 28 Mangsir 2083.");
+    expect(html).not.toContain('name="days"');
+    expect(html).not.toContain("has passed");
+  });
+  it("says when the pay-by date has passed", () => {
+    const html = renderJobPage({ ...owing, confirmation: { amount_paisa: 35000, pay_by: "2026-11-28", confirmed_at: "2026-11-21T06:30:00Z" } }, "en", null, now);
+    expect(html).toContain("The pay-by date (12 Mangsir 2083) has passed.");
+  });
+  it("no buttons when nothing is owed, the job is open, or the database is older", () => {
+    expect(renderJobPage({ ...owing, job: { ...owing.job, paid_paisa: 135000, balance_paisa: 0 } }, "en", null, now)).not.toContain('name="days"');
+    expect(renderJobPage({ ...owing, job: { ...owing.job, status: "ready", delivered_at: null, receipt_no: null } }, "en", null, now)).not.toContain('name="days"');
+    expect(renderJobPage({ ...owing, pay_days: undefined }, "en", null, now)).not.toContain('name="days"');
+  });
+  it("shows a notice for every answer", () => {
+    expect(renderJobPage(owing, "en", "confirmed", now)).toContain("The garage has your confirmation");
+    expect(renderJobPage(owing, "en", "amount", now)).toContain("The amount changed just now");
+    expect(renderJobPage(owing, "en", "busy", now)).toContain("Too many tries today");
+    expect(renderJobPage(owing, "ne", "nothing_due", now)).toContain("केही बाँकी छैन");
+  });
+});

@@ -82,6 +82,38 @@ describe("link page worker", () => {
     expect(db).not.toHaveBeenCalled();
   });
 
+  it("the customer confirms the balance and picks the days", async () => {
+    const db = mockDb("confirmed");
+    const body = new URLSearchParams({ answer: "confirm", amount: "35000", days: "15", lang: "en" });
+    const res = await page(`/e/${TOKEN}`, { method: "POST", body });
+    expect(res.status).toBe(303);
+    expect(res.headers.get("Location")).toBe(`https://link.example.test/e/${TOKEN}?lang=en&done=confirmed`);
+    const [url, init] = db.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://db.example.test/rest/v1/rpc/confirm_balance");
+    expect(JSON.parse(String(init.body))).toEqual({ p_token: TOKEN, p_amount_paisa: 35000, p_days: 15 });
+  });
+
+  it("each database answer to a confirmation gets its own notice", async () => {
+    const cases: Array<[string, string]> = [["already", "confirmed"], ["changed", "amount"], ["too_many", "busy"], ["not_due", "nothing_due"], ["weird", "error"]];
+    for (const [reply, notice] of cases) {
+      mockDb(reply);
+      const res = await page(`/e/${TOKEN}`, { method: "POST", body: new URLSearchParams({ answer: "confirm", amount: "35000", days: "7" }) });
+      expect(res.headers.get("Location")).toContain(`done=${notice}`);
+    }
+    mockDb({ message: "invalid_link" }, false);
+    const closed = await page(`/e/${TOKEN}`, { method: "POST", body: new URLSearchParams({ answer: "confirm", amount: "35000", days: "7" }) });
+    expect(closed.headers.get("Location")).toContain("done=error");
+  });
+
+  it("a wrong day count or amount never reaches the database", async () => {
+    const db = mockDb("confirmed");
+    for (const form of [{ days: "10", amount: "35000" }, { days: "7", amount: "0" }, { days: "7", amount: "12.5" }, { days: "7", amount: "abc" }, { days: "", amount: "35000" }]) {
+      const res = await page(`/e/${TOKEN}`, { method: "POST", body: new URLSearchParams({ answer: "confirm", ...form }) });
+      expect(res.headers.get("Location")).toContain("done=error");
+    }
+    expect(db).not.toHaveBeenCalled();
+  });
+
   it("other paths and methods", async () => {
     expect((await page("/")).status).toBe(200);
     expect((await page("/admin")).status).toBe(404);

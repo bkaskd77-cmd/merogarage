@@ -2,6 +2,7 @@ import {
   can,
   canMoveJob,
   COMPLAINT_CHIPS,
+  confirmationCovers,
   deliveryChecks,
   formatNpr,
   hasDriveBattery,
@@ -11,6 +12,7 @@ import {
   LINE_KINDS,
   nextStatus,
   PART_SOURCES,
+  payByPassed,
   rupeesToPaisa,
   sourceHasSeller,
   toNepaliDigits,
@@ -54,6 +56,7 @@ import {
   type Staff,
   type Suggestion,
 } from "../../lib/jobs";
+import { jobConfirmations, type JobConfirmations } from "../../lib/payments";
 import { listJobPhotos } from "../../lib/photos";
 import { JobBattery } from "../../screens/JobBattery";
 import { JobDocuments } from "../../screens/JobDocuments";
@@ -79,19 +82,22 @@ export default function JobCard() {
   const [linkOpen, setLinkOpen] = useState(false);
   const [showStatus, setShowStatus] = useState(false);
   const [docsKey, setDocsKey] = useState(0);
+  const [confirms, setConfirms] = useState<JobConfirmations | null>(null);
 
   const reload = useCallback(async () => {
     try {
-      const [j, l, e, link] = await Promise.all([
+      const [j, l, e, link, c] = await Promise.all([
         getJob(id),
         getJobLines(id),
         getJobEvents(id).catch(() => []),
         hasActiveLink(id).catch(() => false),
+        jobConfirmations(id).catch(() => null), // extra: an older database or no network just hides it
       ]);
       setJob(j);
       setLines(l);
       setEvents(e);
       setLinkOpen(link);
+      setConfirms(c);
     } catch (err) {
       setError(t(errorKey(err)));
       setJob((cur) => cur ?? null);
@@ -165,6 +171,9 @@ export default function JobCard() {
   };
   const waiting = !!job.pending && job.number === 0; // made offline, not on the server yet
   const isReceipt = job.status === "delivered" && job.receipt_no != null;
+  const owes = isReceipt && job.balance_paisa > 0;
+  // The customer's confirmation counts for the current receipt while the balance is at most the confirmed amount.
+  const confirmation = owes && confirms ? (confirms.rows.find((c) => confirmationCovers(c, job.balance_paisa, confirms.receipt_doc_id)) ?? null) : null;
   const share = () =>
     run(async () => {
       // Sharing an estimate locks it with a number (owner decision 6 Dec 2026); the link works even if that fails.
@@ -173,10 +182,11 @@ export default function JobCard() {
         setDocsKey((k) => k + 1);
       }
       const token = await shareJobLink(job.id);
-      const message = t(isReceipt ? "job.receiptMessage" : "job.shareMessage", {
+      const message = t(isReceipt ? (owes && !confirmation ? "job.receiptConfirmMessage" : "job.receiptMessage") : "job.shareMessage", {
         name: job.customer?.name.split(" ")[0] ?? "",
         garage: garage.orgName,
         plate: job.asset ? plateText(job.asset.identifier_key, lang) : "",
+        amount: formatNpr(job.balance_paisa, lang),
         url: estimateLink(token),
       });
       await Share.share({ message });
@@ -282,6 +292,24 @@ export default function JobCard() {
         <Button variant="outline" title={t("job.approveInPerson")} onPress={() => void run(() => approveInPerson(job.id, job.estimate_version))} />
       ) : null}
       {isReceipt && job.delivered_at ? <Note tone="ok">{t("job.receiptNo", { n: num(job.receipt_no!), date: bsDate(job.delivered_at, lang) })}</Note> : null}
+      {owes && confirms ? (
+        confirmation ? (
+          <Note tone={payByPassed(confirmation.pay_by) ? "danger" : "ok"}>
+            {[
+              t("job.confirmedBy", {
+                amount: formatNpr(confirmation.amount_paisa, lang),
+                date: bsDate(confirmation.confirmed_at, lang),
+                payBy: bsDate(confirmation.pay_by, lang),
+              }),
+              payByPassed(confirmation.pay_by) ? t("job.payByPassed") : "",
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </Note>
+        ) : (
+          <Note tone="warn">{t("job.notConfirmed")}</Note>
+        )
+      ) : null}
       {linkPageReady ? (
         <Button variant="outline" title={t(isReceipt ? "job.shareReceipt" : "job.share")} onPress={() => void share()} busy={busy} />
       ) : (

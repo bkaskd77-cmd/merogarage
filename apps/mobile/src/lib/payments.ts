@@ -1,4 +1,4 @@
-import type { PaymentInput, PaymentMethod } from "@garage/core";
+import type { AgeBucket, BalanceConfirmation, PaymentInput, PaymentMethod } from "@garage/core";
 import { supabase } from "./supabase";
 import { cached } from "./net";
 
@@ -56,7 +56,39 @@ export type DueRow = {
   due_paisa: number;
   jobs_count: number;
   oldest_delivered_at: string;
+  // Garage depth (optional: an older database leaves them out).
+  confirmed_paisa?: number;
+  unconfirmed_jobs?: number;
+  pay_by?: string | null;
+  pay_by_passed?: boolean;
 };
+
+/** Udharo now by age since delivery (always four groups, per job). */
+export type AgeingRow = { bucket: AgeBucket; jobs: number; customers: number; due_paisa: number; confirmed_paisa: number };
+
+async function duesAgeingLive(orgId: string): Promise<AgeingRow[]> {
+  const { data, error } = await supabase.rpc("dues_ageing", { p_org: orgId });
+  if (error) throw error;
+  return (data ?? []) as AgeingRow[];
+}
+
+/** The job's receipt and its newest confirmations; the screen picks the one that still counts (confirmationCovers). */
+export type JobConfirmations = { receipt_doc_id: string | null; rows: BalanceConfirmation[] };
+
+async function jobConfirmationsLive(jobId: string): Promise<JobConfirmations> {
+  const [job, rows] = await Promise.all([
+    supabase.from("jobs").select("receipt_doc_id").eq("id", jobId).maybeSingle(),
+    supabase
+      .from("balance_confirmations")
+      .select("amount_paisa, pay_by, confirmed_at, document_id")
+      .eq("job_id", jobId)
+      .order("confirmed_at", { ascending: false })
+      .range(0, 9),
+  ]);
+  if (job.error) throw job.error;
+  if (rows.error) throw rows.error;
+  return { receipt_doc_id: (job.data?.receipt_doc_id as string | null | undefined) ?? null, rows: (rows.data ?? []) as BalanceConfirmation[] };
+}
 
 export const DUES_PAGE = 20;
 
@@ -94,4 +126,6 @@ export const getMechanicsTakePayments = (orgId: string): Promise<boolean> => cac
 export const listJobPayments = (jobId: string): Promise<Payment[]> => cached(`job.payments:${jobId}`, () => listJobPaymentsLive(jobId));
 export const listDues = (orgId: string, offset: number): Promise<DueRow[]> => cached(`dues:${orgId}:${offset}`, () => listDuesLive(orgId, offset));
 export const duesTotal = (orgId: string): Promise<{ customers: number; due_paisa: number }> => cached(`dues.total:${orgId}`, () => duesTotalLive(orgId));
+export const duesAgeing = (orgId: string): Promise<AgeingRow[]> => cached(`dues.ageing:${orgId}`, () => duesAgeingLive(orgId));
+export const jobConfirmations = (jobId: string): Promise<JobConfirmations> => cached(`job.confirm:${jobId}`, () => jobConfirmationsLive(jobId));
 export const customerDueJobs = (customerId: string): Promise<CustomerDueJob[]> => cached(`customer.dues:${customerId}`, () => customerDueJobsLive(customerId));

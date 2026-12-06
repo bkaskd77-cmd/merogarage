@@ -9,6 +9,7 @@ Pain solved: udharo is the garages' top pain (research score 18). Nepal has no q
 2. When confirming, the customer **picks a pay-by date: 7, 15 or 30 days**.
 3. Reports: **one Nepali (BS) month** (default: this month) **or the whole fiscal year** (from Shrawan 1).
 4. Reports are seen by **owner, manager and cashier** (the same people who see money on Today) and can be **shared as a PDF**.
+5. A receipt link **stays open while the job still has udharo, up to 180 days after delivery**, so older udharo can be confirmed too.
 
 ## 1. Udharo the customer confirms
 **On the receipt link** (`/e/<token>`, delivered job with balance > 0), below the receipt:
@@ -47,7 +48,7 @@ Pain solved: udharo is the garages' top pain (research score 18). Nepal has no q
 - Core (`packages/core/src/udharo.ts`): `PAY_BY_DAYS`, `ageBucket`, `udharoAgeDays` (Nepal calendar days, same as the database), `confirmationCovers`, `payByPassed`, `bsMonthRange` and `fiscalYearRange` (Nepal dates), all with tests. Service names are grouped in the database (spaces and capitals ignored).
 - Audit: every confirmation is written to the audit log (no personal data in the diff).
 
-- **Known limit (unchanged):** a job's link works until 30 days after delivery, so the customer can confirm only within those 30 days. Older udharo shows as "Not confirmed".
+- **Link life (owner decision 5):** a job's link works until 30 days after delivery, **or up to 180 days after delivery while the job still has a balance** (`private.job_link_open`, migration 028). It closes once the job is paid, stopped or cancelled, and never lives longer than 180 days after it was made. Estimate answers keep the old rule.
 
 ## 4. Build in 3 reviewed parts
 | Part | What | Check |
@@ -57,6 +58,8 @@ Pain solved: udharo is the garages' top pain (research score 18). Nepal has no q
 | **C** | Reports screen + PDF share | Phone test with fake data; PDF opened on the phone |
 
 **Part A built (6 Dec 2026, branch `g1-garage-depth`):** migrations 026 (`balance_confirmations` append-only with RLS, `confirm_balance`, `get_job_by_token` + receipt/confirmation/pay-by choices, `list_dues` + confirmed/pay-by fields, `dues_ageing`, `garage_report`) and 027 (each confirmation stamped with the exact clock time, so "newest counts" never ties). A confirmation counts only for the job's current receipt and while the balance is at most the confirmed amount. 48 new database tests pass on dev, plus payments 30, receipts 14 and job link 33 again; 9 new core tests (315 in core). Security advisors: only the expected public link functions.
+
+**Part B built (6 Dec 2026):** migration 028 (receipt link open while unpaid, up to 180 days; 7 more database tests, 55 in all, plus job links 33 again). Link page: on a receipt with a balance, "I agree I still owe Rs X to <garage> for job no. N (receipt R-n · 2083/84)" and three buttons **7 / 15 / 30 days** (a form, no JavaScript, carries the amount); notices for confirmed / amount changed / too many tries / nothing due; once confirmed it shows the date, amount and pay-by date (and says when the pay-by date has passed). 10 new worker tests (42). App: job page shows "Customer confirmed Rs X on <date> · pay by <date>" (red once passed) or "Not confirmed yet"; Share receipt asks the customer to confirm while unconfirmed; Udharo list has four age tiles (0–30 / 31–60 / 61–90 / 90+), group headers, a badge per customer (Confirmed / Pay-by date passed / Not confirmed), the pay-by date, and Remind mentions it.
 
 ## 5. Not in this step
 Automatic SMS for late udharo (needs the SMS provider and the customer's consent, Step 7 release work) · online payment or payment links (never, rules 8 and 9) · interest or late fees on udharo · desktop reports · export to Tally/Excel (ask after the pilot) · reports for mechanics.

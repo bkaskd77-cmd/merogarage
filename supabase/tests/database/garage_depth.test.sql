@@ -1,10 +1,10 @@
--- Garage depth Part A tests: udharo the customer confirms on the receipt link, udharo ageing, garage reports.
+-- Garage depth tests (Parts A and B): udharo the customer confirms on the receipt link, udharo ageing, garage reports.
 -- Everything is rolled back at the end, so it leaves no data behind.
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(48);
+select plan(55);
 
 create schema t;
 grant usage on schema t to authenticated, anon;
@@ -182,6 +182,30 @@ select is((select count(*)::int from balance_confirmations), 0, 'garage B cannot
 select is((select count(*)::int from public.list_dues(t.org('orgA'))) + (select sum(due_paisa)::int from public.dues_ageing(t.org('orgA'))), 0, 'garage B gets no udharo of A');
 do $$ begin perform t.anon(); end $$;
 select throws_ok($$select * from public.list_dues(t.org('orgA'))$$, '42501', null, 'anonymous users cannot call the due list');
+
+-- ---------------------------------------------------------------- the receipt link stays open while udharo is unpaid (up to 180 days)
+do $$ begin perform t.login('00000000-0000-0000-0000-0000000000a1'); end $$;
+insert into t.tok select 'l4', public.share_job_link(t.org('j4'));
+insert into t.tok select 'l3', public.share_job_link(t.org('j3'));
+do $$ begin perform t.anon(); end $$;
+select ok(t.link('l4') is not null, 'delivered 100 days ago, still unpaid: the receipt link opens');
+select is(public.confirm_balance(t.token('l4'), 10000, 7), 'confirmed', 'the customer can confirm the old udharo');
+select ok(t.link('l3') is not null, 'delivered 45 days ago, part paid: the link opens');
+do $$ begin perform t.login('00000000-0000-0000-0000-0000000000a1'); end $$;
+insert into payments (org_id, job_id, amount_paisa, method) values (t.org('orgA'), t.org('j4'), 10000, 'cash');
+select public.stop_sharing_job(t.org('j3'));
+do $$ begin perform t.anon(); end $$;
+select ok(t.link('l4') is null, 'paid off, more than 30 days after delivery: the link closes');
+select throws_ok($$select public.confirm_balance(t.token('l4'), 10000, 7)$$, 'P0001', 'invalid_link', 'a closed link cannot confirm');
+select ok(t.link('l3') is null, 'stopped sharing: closed even with udharo');
+reset role;
+alter table jobs disable trigger user;
+update jobs set created_at = now() - interval '182 days', delivered_at = now() - interval '181 days' where id = t.org('j3');
+alter table jobs enable trigger user;
+do $$ begin perform t.login('00000000-0000-0000-0000-0000000000a1'); end $$;
+insert into t.tok select 'l3b', public.share_job_link(t.org('j3'));
+do $$ begin perform t.anon(); end $$;
+select ok(t.link('l3b') is null, 'more than 180 days after delivery: closed even with udharo');
 
 select * from finish();
 rollback;

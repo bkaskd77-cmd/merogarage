@@ -1,18 +1,28 @@
+import { isPayByDays } from "@garage/core";
 import { renderDocCheck, renderDocNotFound, renderJobPage, renderNotFound, type Notice, type PublicDocCheck, type PublicJob } from "./render";
 
 /**
  * MeroGarage customer link page on Cloudflare Workers (Step 7B; moved from the Next.js app).
  * /e/<token>: GET shows the estimate/receipt and never changes anything (WhatsApp/Viber previews only read);
- * POST records "Approve" / "Please call" and redirects back (works without JavaScript).
+ * POST records "Approve" / "Please call", or the customer's confirmation of the balance on a receipt
+ * ("I will pay within 7 / 15 / 30 days"), and redirects back (works without JavaScript).
  * /d/<code>: the QR check of a locked estimate/receipt (Foundations Part 3): garage, type, number, date, status
  * and total, never customer data. Read only.
- * Only the three public database functions are called, with the public (publishable) key.
+ * Only the four public database functions are called, with the public (publishable) key.
  */
 
 export type Env = { SUPABASE_URL?: string; SUPABASE_PUBLISHABLE_KEY?: string };
 
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
-const NOTICES = new Set(["approved", "call", "changed", "error"]);
+const NOTICES = new Set(["approved", "call", "changed", "confirmed", "amount", "busy", "nothing_due", "error"]);
+/** What confirm_balance answers → the notice shown after the redirect. */
+const CONFIRM_NOTICE: Record<string, Exclude<Notice, null>> = {
+  confirmed: "confirmed",
+  already: "confirmed",
+  changed: "amount",
+  too_many: "busy",
+  not_due: "nothing_due",
+};
 
 const SECURITY: Record<string, string> = {
   "Referrer-Policy": "no-referrer", // the link token never leaks to other sites
@@ -33,10 +43,10 @@ const html = (body: string, status = 200) => new Response(body, { status, header
 
 const HOME = `<!doctype html><html lang="ne"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MeroGarage</title></head><body style="font-family:system-ui,sans-serif;margin:24px"><h1>मेरो ग्यारेज · MeroGarage</h1><p>Software for vehicle workshops in Nepal.</p></body></html>`;
 
-/** Calls one of the three public database functions. Never the service-role key. */
+/** Calls one of the four public database functions. Never the service-role key. */
 export async function callRpc<T>(
   env: Env,
-  name: "get_job_by_token" | "respond_to_estimate" | "check_document",
+  name: "get_job_by_token" | "respond_to_estimate" | "confirm_balance" | "check_document",
   args: Record<string, unknown>,
 ): Promise<{ data: T | null; error: string | null }> {
   if (!env.SUPABASE_URL || !env.SUPABASE_PUBLISHABLE_KEY) return { data: null, error: "not_configured" };
@@ -90,7 +100,14 @@ export async function handle(req: Request, env: Env): Promise<Response> {
     const answer = form.get("answer");
     const version = Number(form.get("version"));
     let done: Exclude<Notice, null> = "error";
-    if (TOKEN.test(token) && (answer === "approve" || answer === "call") && Number.isInteger(version)) {
+    if (answer === "confirm") {
+      const days = Number(form.get("days"));
+      const amount = Number(form.get("amount"));
+      if (TOKEN.test(token) && isPayByDays(days) && Number.isSafeInteger(amount) && amount > 0) {
+        const { data } = await callRpc<string>(env, "confirm_balance", { p_token: token, p_amount_paisa: amount, p_days: days });
+        done = (data && CONFIRM_NOTICE[data]) || "error";
+      }
+    } else if (TOKEN.test(token) && (answer === "approve" || answer === "call") && Number.isInteger(version)) {
       const { data, error } = await callRpc<string>(env, "respond_to_estimate", { p_token: token, p_version: version, p_answer: answer });
       if (data === "approved" || data === "already_approved") done = "approved";
       else if (data === "call_requested" || data === "call_already_requested") done = "call";
