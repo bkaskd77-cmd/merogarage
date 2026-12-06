@@ -24,5 +24,7 @@ Plain-language list of what MeroGarage does with personal data now that vehicle 
 10. **Breaches:** whom must we tell, and how fast, if data leaks?
 11. **Privacy notice:** what must the app and the link page say (who we are, what we collect, why, rights, contact)?
 
+12. **Udharo confirmation (Garage depth):** the customer taps "I agree I still owe Rs X … pay within 7/15/30 days" on the receipt link (no IP or device saved). What weight does this have as evidence (Electronic Transactions Act 2063, Muluki Civil Code)? Is our wording safe, and should we store anything more (or less)?
+
 ## After the lawyer answers
 Record each answer in `docs/decisions.md`, change the app where needed, then mark this file "checked" with the date.
