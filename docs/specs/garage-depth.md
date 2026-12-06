@@ -44,8 +44,10 @@ Pain solved: udharo is the garages' top pain (research score 18). Nepal has no q
 - `get_job_by_token` gains the latest confirmation (amount, pay_by, confirmed_at) for the receipt view. The field is optional, so old pages keep working.
 - Due list function gains age group, confirmed amount and pay_by (added fields only, so older app versions keep working).
 - `public.garage_report(p_org, p_from, p_to)`: checks the caller's role first, returns totals only.
-- Core (`packages/core`): `ageBucket(days)`, `PAY_BY_DAYS = [7,15,30]`, `bsMonthRange(year, month)` and `fiscalYearRange(fy)` as UTC instants, `isConfirmed(balance, confirmation)`, `normalizeService(text)`, all with tests.
+- Core (`packages/core/src/udharo.ts`): `PAY_BY_DAYS`, `ageBucket`, `udharoAgeDays` (Nepal calendar days, same as the database), `confirmationCovers`, `payByPassed`, `bsMonthRange` and `fiscalYearRange` (Nepal dates), all with tests. Service names are grouped in the database (spaces and capitals ignored).
 - Audit: every confirmation is written to the audit log (no personal data in the diff).
+
+- **Known limit (unchanged):** a job's link works until 30 days after delivery, so the customer can confirm only within those 30 days. Older udharo shows as "Not confirmed".
 
 ## 4. Build in 3 reviewed parts
 | Part | What | Check |
@@ -53,6 +55,8 @@ Pain solved: udharo is the garages' top pain (research score 18). Nepal has no q
 | **A** | Database: confirmations table, `confirm_balance`, link data, due-list fields, report function, plus SQL tests (incl. "garage B can't see A", anonymous only through a valid token) and core rules with tests | SQL tests on dev |
 | **B** | Link page: confirm + pay-by buttons (worker, deploy with your OK). App: job page status, Udharo list ageing and badges, Remind text | Phone test: confirm on the link, see it in the app |
 | **C** | Reports screen + PDF share | Phone test with fake data; PDF opened on the phone |
+
+**Part A built (6 Dec 2026, branch `g1-garage-depth`):** migrations 026 (`balance_confirmations` append-only with RLS, `confirm_balance`, `get_job_by_token` + receipt/confirmation/pay-by choices, `list_dues` + confirmed/pay-by fields, `dues_ageing`, `garage_report`) and 027 (each confirmation stamped with the exact clock time, so "newest counts" never ties). A confirmation counts only for the job's current receipt and while the balance is at most the confirmed amount. 48 new database tests pass on dev, plus payments 30, receipts 14 and job link 33 again; 9 new core tests (315 in core). Security advisors: only the expected public link functions.
 
 ## 5. Not in this step
 Automatic SMS for late udharo (needs the SMS provider and the customer's consent, Step 7 release work) · online payment or payment links (never, rules 8 and 9) · interest or late fees on udharo · desktop reports · export to Tally/Excel (ask after the pilot) · reports for mechanics.
