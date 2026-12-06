@@ -1,6 +1,6 @@
 # Foundations spec (F1–F6)
 
-Owner: Claude (PM/architect) · Reviewer/approver: you · Status: **Approved 30 Nov 2026; Parts 1–2 merged, building Part 3** · 30 Nov 2026
+Owner: Claude (PM/architect) · Reviewer/approver: you · Status: **Approved 30 Nov 2026; Parts 1–3 merged, building Part 4** · 30 Nov 2026
 From: `docs/blueprint/platform-blueprint.md` §7 (approved). These six foundations come before any new stakeholder module. They change the inside of the system more than the screens; garages keep working exactly as today (no-break rule).
 
 ## Build in 4 reviewed parts
@@ -73,6 +73,15 @@ Done when: documents + QR page + PDF; receipts on the link page unchanged for cu
 - **Uses later:** a new garage sees the vehicle's history (Step 2), certificates go to a bank or buyer (Step 5).
 
 Done when: owner sign-in and claim; consent ledger with expiry/withdraw/log; tests that nothing crosses businesses without a consent; Privacy Act duties listed for the lawyer check.
+
+**Owner decisions (6 Dec 2026):** an owner adds a vehicle by **phone + typing the plate** (guards recycled numbers); a history share is given **only by the owner, in the app**; it **ends by itself after 90 days** (renew or withdraw any time).
+
+**Part 4A built (6 Dec 2026, branch `f4-owners-consents`), database only:** migration 023; 42 database tests; core `consent.ts` with tests (a test checks purposes, default days and the claim limit match the database).
+- `claim_vehicle(plate)` → claimed / already / no_match / too_many (10 wrong tries a day); `my_vehicles()`, `my_vehicle_jobs(vehicle)`: only jobs where the owner was the customer (their verified phone), at any garage; never a previous owner's; `remove_my_vehicle` also ends its shares.
+- Consent ledger `owner_consents` (who, about which vehicle, to which garage, what data, why, until when, withdrawn) + `consent_uses` (every read logged); `grant_history_share` (owner only; only to a garage that has the vehicle under the owner's phone; 1–365 days, 90 default), `withdraw_consent`, `my_consents()` (also shows garage-recorded reminder consents, which the owner can stop with `withdraw_reminder_consent`).
+- First use: `vehicle_history(garage, vehicle)` shows other garages' jobs of each owner who shares with this garage now; what was done, km, parts and source, battery health; **no prices**; logged per use. Without an active consent: nothing.
+- Privacy Act questions for the lawyer: `docs/legal/privacy-checklist.md`.
+- **Next, Part 4B:** owner screens in the app (sign in as owner, add vehicle by plate, my jobs, share with a garage, my consents with withdraw) and the garage's "History (shared by owner)" on the vehicle page.
 
 ## Not in the foundations
 Owner app screens beyond claim/records/consents (Step 2) · parts network (Step 4) · certificates (Step 5) · web dashboard · partner API · go-live work.
