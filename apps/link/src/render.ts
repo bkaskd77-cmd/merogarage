@@ -1,4 +1,4 @@
-import { formatBs, formatNpr, formatPlate, nepalDateBs, toNepaliDigits } from "@garage/core";
+import { docNumberLabel, formatBs, formatNpr, formatPlate, nepalDateBs, toNepaliDigits, type DocKind } from "@garage/core";
 import { fill, strings, type Lang } from "./strings";
 
 /**
@@ -173,6 +173,55 @@ ${timeline ? `<section><h2>${e(s.timeline)}</h2><ul class="tl">${timeline}</ul><
 </main>`;
 
   return page(lang, isReceipt ? `${s.receipt} · ${data.garage?.name ?? ""}` : s.title, body);
+}
+
+/** What check_document returns for a QR code (never customer data). */
+export type PublicDocCheck = {
+  garage: string | null;
+  kind: DocKind;
+  fiscal_year: number;
+  number: number;
+  issued_at: string;
+  status: "issued" | "cancelled";
+  cancelled_at: string | null;
+  replaced: boolean;
+  total_paisa: number;
+};
+
+/** /d/<code>: is this paper estimate/receipt genuine, still valid, and is the amount the same? */
+export function renderDocCheck(d: PublicDocCheck, lang: Lang): string {
+  const s = strings(lang);
+  const e = escapeHtml;
+  const otherLang: Lang = lang === "ne" ? "en" : "ne";
+  const verdict =
+    d.status === "cancelled"
+      ? `<p class="box danger">${e(fill(s.check.cancelled, { date: d.cancelled_at ? bsDate(d.cancelled_at, lang) : "" }))}</p>`
+      : d.replaced
+        ? `<p class="box warn">${e(s.check.replaced)}</p>`
+        : `<p class="box ok">${e(fill(s.check.genuine, { garage: d.garage ?? "" }))}</p>`;
+  const row = (label: string, value: string) => `<tr><td>${e(label)}</td><td class="r">${e(value)}</td></tr>`;
+  const body = `
+<main>
+<section>
+  <h1>${e(s.check.title)}</h1>
+  ${verdict}
+  <table>
+    ${row(s.check.garage, d.garage ?? "")}
+    ${row(s.check.kind, d.kind === "receipt" ? s.receipt : s.estimate)}
+    ${row(s.check.number, docNumberLabel(d.kind, d.fiscal_year, d.number, lang))}
+    ${row(s.check.date, bsDate(d.issued_at, lang))}
+    <tr class="total"><td>${e(s.check.total)}</td><td class="r">${e(formatNpr(d.total_paisa, lang))}</td></tr>
+  </table>
+  <p>${e(s.check.compare)}</p>
+</section>
+<footer>${e(s.check.privacy)}<br><a href="?lang=${otherLang}">${e(s.switchLang)}</a> · ${e(s.footer)}</footer>
+</main>`;
+  return page(lang, s.check.title, body);
+}
+
+export function renderDocNotFound(lang: Lang): string {
+  const s = strings(lang);
+  return page(lang, s.check.title, `<main><section><h1>${escapeHtml(s.check.title)}</h1><p class="box danger">${escapeHtml(s.check.notFound)}</p></section></main>`);
 }
 
 export function renderNotFound(lang: Lang): string {

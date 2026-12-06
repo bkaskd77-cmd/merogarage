@@ -45,6 +45,20 @@ export const ne = {
   payments: "भुक्तानी",
   methods: { cash: "नगद", qr: "QR", bank: "बैंक" },
   steps: { received: "आएको", working: "काम हुँदै", ready: "तयार", delivered: "दिइसकियो" },
+  check: {
+    title: "कागजात जाँच",
+    genuine: "✓ सक्कली कागजात। {garage} ले जारी गरेको।",
+    replaced: "सक्कली, तर यसपछि नयाँ इस्टिमेट बनेको छ। नयाँ इस्टिमेट ग्यारेजसँग माग्नुहोस्।",
+    cancelled: "यो कागजात रद्द भइसक्यो ({date})। यो मान्य छैन।",
+    garage: "ग्यारेज",
+    kind: "कागजात",
+    number: "नम्बर",
+    date: "मिति",
+    total: "कुल रकम",
+    compare: "कागजमा भएको नम्बर र रकम यो पेजसँग मिल्छ कि हेर्नुहोस्। नमिले, ग्यारेजसँग सोध्नुहोस्।",
+    privacy: "मेरो ग्यारेजले केवल ग्यारेजबाट जारी भएको कागजात पुष्टि गर्छ। ग्राहकको विवरण यहाँ कहिल्यै देखाइँदैन।",
+    notFound: "यो कोडको कुनै कागजात भेटिएन। यो नक्कली हुन सक्छ, वा QR राम्ररी पढिएन।",
+  },
 } as const;
 
 type Shape<T> = { [K in keyof T]: T[K] extends string ? string : Shape<T[K]> };
@@ -95,6 +109,20 @@ export const en: Shape<typeof ne> = {
   payments: "Payments",
   methods: { cash: "Cash", qr: "QR", bank: "Bank" },
   steps: { received: "Received", working: "Working", ready: "Ready", delivered: "Delivered" },
+  check: {
+    title: "Document check",
+    genuine: "✓ Genuine document, issued by {garage}.",
+    replaced: "Genuine, but a newer estimate exists. Ask the garage for the latest one.",
+    cancelled: "This document was cancelled ({date}). It is not valid.",
+    garage: "Garage",
+    kind: "Document",
+    number: "Number",
+    date: "Date",
+    total: "Total",
+    compare: "Check that the number and amount on the paper match this page. If not, ask the garage.",
+    privacy: "MeroGarage only confirms what the garage issued. Customer details are never shown here.",
+    notFound: "No document has this code. It may be fake, or the QR code was not read correctly.",
+  },
 };
 
 export type Lang = "ne" | "en";

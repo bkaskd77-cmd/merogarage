@@ -23,6 +23,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Alert, Linking, Share } from "react-native";
 import { listJobBattery } from "../../lib/battery";
+import { issueEstimate } from "../../lib/documents";
 import { estimateLink, linkPageReady } from "../../lib/config";
 import { errorKey } from "../../lib/errors";
 import { useOnlineAgain } from "../../lib/net";
@@ -55,6 +56,7 @@ import {
 } from "../../lib/jobs";
 import { listJobPhotos } from "../../lib/photos";
 import { JobBattery } from "../../screens/JobBattery";
+import { JobDocuments } from "../../screens/JobDocuments";
 import { JobPayments } from "../../screens/JobPayments";
 import { JobPhotos } from "../../screens/JobPhotos";
 import { useGarage } from "../../state/session";
@@ -76,6 +78,7 @@ export default function JobCard() {
   const [busy, setBusy] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
   const [showStatus, setShowStatus] = useState(false);
+  const [docsKey, setDocsKey] = useState(0);
 
   const reload = useCallback(async () => {
     try {
@@ -164,6 +167,11 @@ export default function JobCard() {
   const isReceipt = job.status === "delivered" && job.receipt_no != null;
   const share = () =>
     run(async () => {
+      // Sharing an estimate locks it with a number (owner decision 6 Dec 2026); the link works even if that fails.
+      if (!isReceipt && open && lines.length > 0) {
+        await issueEstimate(job.id).catch(() => null);
+        setDocsKey((k) => k + 1);
+      }
       const token = await shareJobLink(job.id);
       const message = t(isReceipt ? "job.receiptMessage" : "job.shareMessage", {
         name: job.customer?.name.split(" ")[0] ?? "",
@@ -260,6 +268,7 @@ export default function JobCard() {
       {waiting ? null : (
         <>
       <JobPayments job={job} role={role} onChanged={() => void reload()} />
+      <JobDocuments job={job} hasLines={lines.length > 0} canCancel={isBoss} refreshKey={docsKey} />
 
       <Note tone={approvalTone}>
         {approval === "none"

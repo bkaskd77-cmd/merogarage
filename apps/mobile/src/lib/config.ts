@@ -5,3 +5,6 @@ const base = (process.env.EXPO_PUBLIC_LINK_BASE_URL ?? "").trim().replace(/\/+$/
 export const linkPageReady = /^https:\/\/[^\s/]+/.test(base);
 
 export const estimateLink = (token: string) => `${base}/e/${token}`;
+
+/** The QR check page of a locked estimate/receipt (Foundations Part 3). */
+export const docCheckLink = (code: string) => `${base}/d/${code}`;
