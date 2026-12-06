@@ -1,6 +1,6 @@
 # Foundations spec (F1–F6)
 
-Owner: Claude (PM/architect) · Reviewer/approver: you · Status: **Approved 30 Nov 2026; Part 1 merged, building Part 2** · 30 Nov 2026
+Owner: Claude (PM/architect) · Reviewer/approver: you · Status: **Approved 30 Nov 2026; Parts 1–2 merged, building Part 3** · 30 Nov 2026
 From: `docs/blueprint/platform-blueprint.md` §7 (approved). These six foundations come before any new stakeholder module. They change the inside of the system more than the screens; garages keep working exactly as today (no-break rule).
 
 ## Build in 4 reviewed parts
@@ -55,6 +55,15 @@ Done when: fields in app + database + tests; old jobs unaffected; reports/export
 - PDF of estimate/receipt (Noto Sans Devanagari) to share or print.
 
 Done when: documents + QR page + PDF; receipts on the link page unchanged for customers; tests for numbering, no-edit, cancel; tax-adviser question noted.
+
+**Owner decisions (6 Dec 2026):** the QR check page shows garage, type, number, BS date, status **and the total** (never customer data); an estimate gets its number when it is **shared or printed** (unchanged → same number); a reopened job delivered again **unchanged keeps its receipt**, **changed → the old receipt is kept as cancelled ("replaced") and the next number is issued** (the IRD way).
+
+**Part 3A built (6 Dec 2026, branch `f3-documents`), database only:** migration 022; 44 database tests (jobs, receipts and payments tests re-run: all pass); core `documents.ts` with tests (fiscal year, labels; a test checks the database's fiscal-year table equals the app calendar).
+- `documents` (estimate/receipt): number per business, kind and fiscal year from 1 Shrawan, no gaps (counter in the same transaction); frozen copy (garage with PAN if saved, customer, vehicle, job, lines, totals; no payments); never edited or deleted, not even by our team (guard trigger); cancel only with a reason, who and when kept; audited.
+- Receipts: issued by the database at delivery; a cancelled job cancels its receipt; a receipt is never cancelled by hand (it follows its job). Today's receipt moved in unchanged (R-1, 2083/84). `jobs.receipt_no` stays for older apps; `jobs.receipt_doc_id` links the document. Receipt numbers restart each fiscal year.
+- `issue_estimate(job)` (any staff, open job with lines), `cancel_document(doc, reason)` (owner/manager, estimates), `check_document(code)` for the QR page (anyone with the 43-character code: garage, type, number, date, status, total, replaced).
+- **Next, Part 3B:** QR check page on the Cloudflare link page, PDF of estimate/receipt with the QR code (share/print), documents shown in the app.
+- **Tax adviser question (open):** before IRD approval, confirm with a tax adviser what a non-VAT garage's receipt must show and whether IRD needs our software certified before garages may use it for their books.
 
 ## Part 4 — F2 + F3: vehicle owners and consent
 - **Owner account:** a person signs in with their own phone (same login). Separate from any garage's customer record; the garage's customers stay the garage's.

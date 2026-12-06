@@ -2,6 +2,7 @@ export * from "./bs";
 export * from "./business";
 export * from "./capture";
 export * from "./digits";
+export * from "./documents";
 export * from "./jobs";
 export * from "./phone";
 export * from "./photos";
