@@ -136,6 +136,7 @@ export default function Settings() {
       </Card>
 
       {startMs !== null ? <Note>{t("settings.startTime", { s: num(Number((startMs / 1000).toFixed(1))) })}</Note> : null}
+      <Button variant="outline" title={t("owner.myVehicles")} onPress={() => router.push("/owner/home")} />
       <Button variant="link" title={t("common.signOut")} onPress={confirmSignOut} />
     </Screen>
   );

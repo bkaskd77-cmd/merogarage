@@ -1,10 +1,11 @@
 import { createGarageSchema } from "@garage/core";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { errorKey } from "../lib/errors";
 import { supabase } from "../lib/supabase";
-import { useSession } from "../state/session";
+import { OWNER_MODE_KEY, useSession } from "../state/session";
 import { BrandHeader, Button, Card, Field, Note, Screen } from "../ui/kit";
 
 type Errors = Partial<Record<"name" | "phone" | "ward" | "form", string>>;
@@ -68,6 +69,11 @@ export default function CreateGarage() {
       </Card>
       {errors.form ? <Note tone="danger">{errors.form}</Note> : null}
       <Button title={t("garage.create")} onPress={create} busy={busy} />
+      <Button
+        variant="outline"
+        title={t("owner.ownerChoice")}
+        onPress={() => void AsyncStorage.setItem(OWNER_MODE_KEY, "1").then(() => router.replace("/owner/home"))}
+      />
     </Screen>
   );
 }

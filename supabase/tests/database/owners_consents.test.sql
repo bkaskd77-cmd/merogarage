@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(42);
+select plan(49);
 
 create schema t;
 grant usage on schema t to authenticated, anon;
@@ -61,6 +61,7 @@ do $$ begin perform t.login('00000000-0000-0000-0000-0000000000e2'); end $$;
 select is(public.claim_vehicle('Ba 5 Pa 5005'), 'no_match', 'the previous owner cannot add a vehicle that now belongs to someone else');
 do $$ begin perform t.login('00000000-0000-0000-0000-0000000000e3'); end $$;
 select is((select count(*)::int from public.my_vehicle_jobs(t.id('G'))), 0, 'someone who has not added the vehicle sees no jobs');
+select is((select count(*)::int from public.my_vehicle_garages(t.id('G'))), 0, '... nor its garages');
 do $$ declare i int; begin for i in 1..10 loop perform public.claim_vehicle('Ba 1 Kha ' || (1000 + i)); end loop; end $$;
 select is(public.claim_vehicle('Ba 5 Pa 5005'), 'too_many', 'at most 10 wrong tries a day');
 select is((select count(*)::int from public.my_vehicles()), 0, 'and still nothing in the account');
@@ -69,10 +70,14 @@ select is((select count(*)::int from public.my_vehicles()), 0, 'and still nothin
 do $$ begin perform t.login('00000000-0000-0000-0000-0000000000b1'); end $$;
 select is((select count(*)::int from public.vehicle_history(t.id('orgB'), t.id('vB'))), 0, 'garage B sees no history without the owner''s consent');
 select is((select count(*)::int from jobs where org_id = t.id('orgA')), 0, 'and still nothing of garage A directly');
+select ok(public.history_access(t.id('orgB'), t.id('vB')) is null, 'no share yet: garage B has no access');
 
 -- ---------------------------------------------------------------- the owner shares with garage B
 do $$ begin perform t.login('00000000-0000-0000-0000-0000000000e1'); end $$;
 insert into t.ids select 'c1', public.grant_history_share(t.id('G'), t.id('orgB'));
+select is((select count(*)::int from public.my_vehicle_garages(t.id('G'))), 2, 'the owner picks from the garages that have the vehicle');
+select ok((select shared_until is not null from public.my_vehicle_garages(t.id('G')) where org_id = t.id('orgB'))
+          and (select shared_until is null from public.my_vehicle_garages(t.id('G')) where org_id = t.id('orgA')), 'and sees with whom it is shared');
 select ok((select expires_at between now() + interval '89 days' and now() + interval '91 days' and purpose = 'service'
            from public.my_consents() where id = t.id('c1')), 'it ends by itself after 90 days; purpose kept');
 select throws_ok($$select public.grant_history_share(t.id('G'), t.id('orgC'))$$, 'P0001', 'not_your_garage', 'only to a garage that has my vehicle under my phone');
@@ -84,6 +89,7 @@ do $$ begin perform t.login('00000000-0000-0000-0000-0000000000b1'); end $$;
 select throws_ok($$insert into owner_consents (user_id, global_vehicle_id, recipient_org_id, purpose, expires_at)
   values ('00000000-0000-0000-0000-0000000000e1', t.id('G'), t.id('orgB'), 'service', now() + interval '1 day')$$, '42501', null,
   'a garage cannot give itself a consent');
+select ok(public.history_access(t.id('orgB'), t.id('vB')) > now() + interval '80 days', 'garage B sees that it has access, and until when');
 
 select is((select count(*)::int from public.vehicle_history(t.id('orgB'), t.id('vB'))), 1, 'with consent garage B sees the owner''s job at garage A');
 select ok((select garage = 'Ganesh Auto' and complaint = 'Ram job' and odometer_km = 15000 and work -> 0 ->> 'description' = 'Engine oil'
@@ -93,6 +99,7 @@ select ok((select bool_and(work::text not like '%price%' and work::text not like
 select throws_ok($$select * from public.vehicle_history(t.id('orgB'), t.id('vA'))$$, 'P0002', 'not_found', 'only for a vehicle of its own');
 do $$ begin perform t.login('00000000-0000-0000-0000-0000000000a1'); end $$;
 select is((select count(*)::int from public.vehicle_history(t.id('orgA'), t.id('vA'))), 0, 'the consent is for garage B only');
+select ok(public.history_access(t.id('orgB'), t.id('vB')) is null, 'another business cannot check garage B''s access');
 select throws_ok($$select * from public.vehicle_history(t.id('orgB'), t.id('vB'))$$, '42501', 'forbidden', 'other businesses cannot ask for garage B');
 
 do $$ begin perform t.login('00000000-0000-0000-0000-0000000000e1'); end $$;
@@ -134,6 +141,8 @@ select is((select count(*)::int from audit_log where diff::text like '%98000000%
 
 -- ---------------------------------------------------------------- the owner removes the vehicle; anonymous
 do $$ begin perform t.login('00000000-0000-0000-0000-0000000000e1'); end $$;
+select public.grant_history_share(t.id('G'), t.id('orgB'));
+select is(public.stop_history_share(t.id('G'), t.id('orgB')), 1, 'the owner stops sharing with one garage in one tap');
 select public.grant_history_share(t.id('G'), t.id('orgB'));
 select public.remove_my_vehicle(t.id('G'));
 select is((select count(*)::int from public.my_vehicles()) + (select count(*)::int from public.my_consents() where kind = 'vehicle_history' and withdrawn_at is null), 0,

@@ -24,6 +24,8 @@ type SessionState = {
 };
 
 const CURRENT_ORG_KEY = "app.currentOrg";
+/** A person without a business who chose "I only own a vehicle" opens the owner side (Foundations Part 4). */
+export const OWNER_MODE_KEY = "app.ownerMode";
 
 const Ctx = createContext<SessionState | null>(null);
 
@@ -149,7 +151,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     await clearCache(); // nothing of the garage stays on the phone
-    await AsyncStorage.removeItem(CURRENT_ORG_KEY);
+    await AsyncStorage.multiRemove([CURRENT_ORG_KEY, OWNER_MODE_KEY]);
     setCurrentOrgId(null);
     await supabase.auth.signOut();
     setOfflineUserId(null);

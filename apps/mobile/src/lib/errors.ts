@@ -8,7 +8,7 @@ export function errorKey(err: unknown): string {
   if (msg.includes("attributes_invalid")) return "errors.vehicle.invalid";
   if (msg.includes("customers_org_phone_uq")) return "errors.phone_exists";
   if (msg.includes("assets_org_ident_uq")) return "errors.plate_exists";
-  for (const k of ["job_closed", "status_not_allowed", "approval_version_mismatch", "assignee_not_member", "too_many_photos", "photo_too_big", "amount_over_balance", "void_reason_required", "already_voided", "void_payments_first", "no_consent", "too_soon", "quiet_hours", "reminder_closed", "settings_invalid", "due_invalid", "channel_invalid", "too_many_reminders", "status_changed", "sync_depends", "id_required", "pan_required", "no_drive_battery", "too_many_readings", "no_lines", "receipt_follows_job", "already_cancelled", "reason_required", "document_locked", "calendar_out_of_range"]) {
+  for (const k of ["job_closed", "status_not_allowed", "approval_version_mismatch", "assignee_not_member", "too_many_photos", "photo_too_big", "amount_over_balance", "void_reason_required", "already_voided", "void_payments_first", "no_consent", "too_soon", "quiet_hours", "reminder_closed", "settings_invalid", "due_invalid", "channel_invalid", "too_many_reminders", "status_changed", "sync_depends", "id_required", "pan_required", "no_drive_battery", "too_many_readings", "no_lines", "receipt_follows_job", "already_cancelled", "reason_required", "document_locked", "calendar_out_of_range", "not_your_vehicle", "not_your_garage", "days_invalid"]) {
     if (msg.includes(k)) return `errors.${k}`;
   }
   if (e?.code === "42501" || msg.includes("forbidden") || msg.includes("permission denied")) return "errors.forbidden";

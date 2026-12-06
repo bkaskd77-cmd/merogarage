@@ -43,6 +43,7 @@ import {
 } from "../../lib/reminders";
 import { archiveVehicle, changeOwner, getVehicle, updateVehicle, type Vehicle } from "../../lib/vehicles";
 import { useGarage } from "../../state/session";
+import { SharedHistory } from "../../screens/SharedHistory";
 import { BsDatePicker } from "../../ui/BsDatePicker";
 import { Button, Card, CardHeader, Choices, Field, IconButton, LineRow, Note, Screen } from "../../ui/kit";
 
@@ -248,6 +249,7 @@ export default function VehiclePage() {
           />
         ))}
       </Card>
+      {garage && !v.pending ? <SharedHistory orgId={garage.orgId} assetId={v.id} /> : null}
       {canArchive && !v.pending ? <Button variant="link" title={t("vehicle.archive")} onPress={archive} /> : null}
     </Screen>
   );
