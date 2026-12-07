@@ -65,8 +65,8 @@ Pain solved: udharo is the garages' top pain (research score 18). Nepal has no q
 Automatic SMS for late udharo (needs the SMS provider and the customer's consent, Step 7 release work) · online payment or payment links (never, rules 8 and 9) · interest or late fees on udharo · desktop reports · export to Tally/Excel (ask after the pilot) · reports for mechanics.
 
 ## 6. Done when
-- [ ] A customer can confirm a balance and pick 7/15/30 days on a cheap phone without JavaScript; a changed amount is refused.
-- [ ] The garage sees confirmed / pay-by passed / not confirmed on the job and in the Udharo list, grouped by age.
+- [x] A customer can confirm a balance and pick 7/15/30 days on a cheap phone without JavaScript; a changed amount is refused.
+- [x] The garage sees confirmed / pay-by passed / not confirmed on the job and in the Udharo list, grouped by age.
 - [ ] Reports for a BS month and a fiscal year match hand-counted fake data; the PDF has no customer names or phones.
 - [ ] Security tests: garage B can't see A's confirmations or reports; mechanics can't load reports; the anonymous route only works with a valid token and the right amount.
 - [ ] typecheck, lint, unit, worker and SQL tests pass; older app versions keep working.
