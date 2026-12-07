@@ -216,3 +216,14 @@ describe("udharo confirmation on the receipt", () => {
     expect(renderJobPage(owing, "ne", "nothing_due", now)).toContain("केही बाँकी छैन");
   });
 });
+
+describe("parts expected date", () => {
+  it("shows the expected date only while the job waits for parts", () => {
+    const waiting = renderJobPage(job({ status: "waiting_parts" }, { parts_expected_on: "2026-12-10" }), "en", null, now);
+    expect(waiting).toContain("Parts expected by:");
+    expect(renderJobPage(job({ status: "waiting_parts" }, { parts_expected_on: "2026-12-10" }), "ne", null, now)).toContain("पार्ट्स आउने अनुमानित मिति");
+    expect(renderJobPage(job({ status: "working" }, { parts_expected_on: "2026-12-10" }), "en", null, now)).not.toContain("Parts expected by:");
+    // older databases leave it out
+    expect(renderJobPage(job({ status: "waiting_parts" }), "en", null, now)).not.toContain("Parts expected by:");
+  });
+});

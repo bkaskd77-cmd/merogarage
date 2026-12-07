@@ -60,12 +60,13 @@ import { jobConfirmations, type JobConfirmations } from "../../lib/payments";
 import { listJobPhotos } from "../../lib/photos";
 import { JobBattery } from "../../screens/JobBattery";
 import { JobDocuments } from "../../screens/JobDocuments";
+import { JobParts, type PartLinePreset } from "../../screens/JobParts";
 import { JobPayments } from "../../screens/JobPayments";
 import { JobPhotos } from "../../screens/JobPhotos";
 import { useGarage } from "../../state/session";
 import { Body, Button, Card, CardHeader, Choices, Field, IconButton, Item, LineRow, Note, Pill, Row, Screen, Stepper, type StepState } from "../../ui/kit";
 
-type Mode = { kind: "view" } | { kind: "line"; line: JobLine | null } | { kind: "details" } | { kind: "discount" };
+type Mode = { kind: "view" } | { kind: "line"; line: JobLine | null; preset?: PartLinePreset } | { kind: "details" } | { kind: "discount" };
 
 export default function JobCard() {
   const { t, i18n } = useTranslation();
@@ -126,7 +127,7 @@ export default function JobCard() {
     setMode({ kind: "view" });
     await reload();
   };
-  if (mode.kind === "line") return <LineForm job={job} line={mode.line} position={lines.length} onDone={done} />;
+  if (mode.kind === "line") return <LineForm job={job} line={mode.line} preset={mode.preset} position={lines.length} onDone={done} />;
   if (mode.kind === "details") return <DetailsForm job={job} staff={staff} onDone={done} />;
   if (mode.kind === "discount") return <DiscountForm job={job} onDone={done} />;
 
@@ -277,6 +278,12 @@ export default function JobCard() {
 
       {waiting ? null : (
         <>
+      <JobParts
+        job={job}
+        garageName={garage.orgName}
+        onSetWaiting={canMoveJob(job.status, "waiting_parts", role) ? () => void moveNow("waiting_parts") : undefined}
+        onAddLine={(preset) => setMode({ kind: "line", line: null, preset })}
+      />
       <JobPayments job={job} role={role} onChanged={() => void reload()} />
       <JobDocuments job={job} hasLines={lines.length > 0} canCancel={isBoss} refreshKey={docsKey} />
 
@@ -351,18 +358,18 @@ const STEPS = ["received", "working", "ready", "delivered"] as const;
 const STAGE: Record<JobStatus, number> = { received: 0, working: 1, waiting_parts: 1, ready: 2, delivered: 3, cancelled: -1 };
 
 /** Add or edit one line. Typing shows this garage's past items with their last price. */
-function LineForm({ job, line, position, onDone }: { job: Job; line: JobLine | null; position: number; onDone: () => void }) {
+function LineForm({ job, line, preset, position, onDone }: { job: Job; line: JobLine | null; preset?: PartLinePreset; position: number; onDone: () => void }) {
   const { t, i18n } = useTranslation();
   const lang = uiLang(i18n.language);
   const [kind, setKind] = useState<LineKind>(line?.kind ?? "part");
-  const [description, setDescription] = useState(line?.description ?? "");
-  const [qty, setQty] = useState(line ? String(line.qty) : "1");
+  const [description, setDescription] = useState(line?.description ?? preset?.description ?? "");
+  const [qty, setQty] = useState(line ? String(line.qty) : preset ? String(preset.qty) : "1");
   const [price, setPrice] = useState(line ? String(line.unit_price_paisa / 100) : "");
-  const [source, setSource] = useState<PartSource | undefined>(line?.part_source ?? undefined);
-  const [seller, setSeller] = useState(line?.seller_name ?? "");
+  const [source, setSource] = useState<PartSource | undefined>(line?.part_source ?? preset?.source);
+  const [seller, setSeller] = useState(line?.seller_name ?? preset?.seller ?? "");
   const [brand, setBrand] = useState(line?.part_brand ?? "");
-  const [partNo, setPartNo] = useState(line?.part_number ?? "");
-  const [more, setMore] = useState(!!(line?.part_brand || line?.part_number));
+  const [partNo, setPartNo] = useState(line?.part_number ?? preset?.partNumber ?? "");
+  const [more, setMore] = useState(!!(line?.part_brand || line?.part_number || preset?.partNumber));
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

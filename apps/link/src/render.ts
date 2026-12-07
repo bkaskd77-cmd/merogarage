@@ -34,6 +34,9 @@ export type PublicJob = {
   receipt?: { number: number; fiscal_year: number } | null;
   confirmation?: { amount_paisa: number; pay_by: string; confirmed_at: string } | null;
   pay_days?: number[];
+  /** Parts desk (optional, older databases leave it out): the latest expected date of ordered parts, only while the
+   *  job waits for parts. No part names or prices. */
+  parts_expected_on?: string | null;
   events: Array<{ kind: "status" | "approval" | "call_request"; status: PublicJob["job"]["status"] | null; at: string }>;
 };
 
@@ -192,6 +195,7 @@ ${data.customer_first_name ? `<p class="hello">${e(fill(s.hello, { name: data.cu
   <p class="meta">${e(fill(s.job, { n: digits(j.number) }))} <span class="pill ${STATUS_TONE[j.status]}">${e(s.statuses[j.status])}</span></p>
   ${steps}
   ${j.promised_at && open ? `<p class="meta">${e(fill(s.readyBy, { when: relTime(j.promised_at, lang, now) }))}</p>` : ""}
+  ${j.status === "waiting_parts" && data.parts_expected_on ? `<p class="meta">${e(fill(s.partsExpected, { date: bsDate(data.parts_expected_on, lang) }))}</p>` : ""}
   <p><strong>${e(s.complaint)}:</strong> ${e(j.complaint)}</p>
 </section>
 <section>

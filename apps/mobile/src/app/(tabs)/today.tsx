@@ -7,6 +7,7 @@ import { errorKey } from "../../lib/errors";
 import { uiLang } from "../../lib/format";
 import { peek, useOnlineAgain } from "../../lib/net";
 import { markFirstScreen } from "../../lib/perf";
+import { partsSummary } from "../../lib/parts";
 import { getTodaySummary, type TodaySummary } from "../../lib/today";
 import { useGarage } from "../../state/session";
 import { Button, Card, CardHeader, Fab, Note, Row, Screen } from "../../ui/kit";
@@ -19,6 +20,7 @@ export default function Today() {
   const garage = useGarage();
   const [sum, setSum] = useState<TodaySummary | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [parts, setParts] = useState<{ open: number; late: number } | null>(null);
   const num = (n: number) => (lang === "ne" ? toNepaliDigits(String(n)) : String(n));
   const orgId = garage?.orgId;
   const online = useOnlineAgain();
@@ -38,6 +40,10 @@ export default function Today() {
           setError(null);
         })
         .catch((e) => live && setError(t(errorKey(e))));
+      // Parts waiting is extra: if it fails (or the database is older), Today still shows.
+      partsSummary(orgId)
+        .then((p) => live && setParts(p))
+        .catch(() => undefined);
       return () => {
         live = false;
       };
@@ -85,6 +91,13 @@ export default function Today() {
             ))}
             {sum.jobs.ready > 0 ? <Note tone="ok">{t("today.readyNote", { n: num(sum.jobs.ready) })}</Note> : null}
           </Card>
+
+          {parts && parts.open > 0 ? (
+            <Card>
+              <CardHeader title={t("parts.todayCount", { n: num(parts.open) })} action={{ label: t("parts.open"), onPress: () => router.push("/parts") }} />
+              {parts.late > 0 ? <Note tone="danger">{t("parts.todayLate", { n: num(parts.late) })}</Note> : null}
+            </Card>
+          ) : null}
 
           <Pressable onPress={() => router.navigate("/dues")} accessibilityRole="button" style={({ pressed }) => [s.tile, pressed && s.pressed]}>
             <View style={{ flex: 1 }}>

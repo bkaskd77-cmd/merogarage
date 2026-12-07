@@ -39,7 +39,7 @@ Pain: parts are the garages' second-biggest pain (score 18, daily). Parts are sl
 
 **Parts list** (from Today, and from the Jobs tab): all open parts of the garage, late first, then by expected date; filter To get / Asked / Ordered; 30 per page.
 
-**Who:** all staff can add, ask, and mark ordered/arrived (mechanics often do this). Removing a part: the person who added it, or owner/manager. Every change is in the job's timeline.
+**Who:** all staff can add, ask, and mark ordered/arrived (mechanics often do this). Removing a part (only before it is ordered): the person who added it, or owner/manager. Each part shows when it was asked, ordered and arrived; every change is in the audit log (who, when, which fields). Parts do not write job timeline events, so older app versions keep showing the timeline correctly.
 **Offline:** reading works from the saved copy; adding and changing parts need internet in Part A (like payments and photos). The share sheet itself works offline.
 **Data:** `part_requests` (org, job, vehicle, name, qty, part number, note, status, seller, expected date, quality, asked/ordered/arrived times, created by) and `part_asks` (part, seller name/id, asked at). `part_sellers` (garage's private seller book: name, phone, area, notes). RLS by garage; indexes on (org, status, expected date) and (job). Pagination everywhere.
 
@@ -56,8 +56,8 @@ The seller gets a link with the ask (no app, no login) and taps: have it / not, 
 ## Edge cases
 - The job is delivered or cancelled while parts are open → parts become "Not needed" unless they were ordered (those stay, marked "job closed", so the garage remembers the order).
 - The same part is asked of several sellers → one part, many "asked" entries.
-- The vehicle has no model/year → the message says "vehicle: <type>" and asks the garage to add the model (one tap to the vehicle).
-- Two people change the same part at once → the last change wins; both are in the timeline.
+- The vehicle has no make/model → the message names the vehicle type (e.g. "Two-wheeler"), or "a vehicle". It uses make, model and fuel; there is no year field.
+- Two people change the same part at once → the last change wins; both are in the audit log.
 - Old app versions: they never see parts (new tables only); nothing they use changes.
 
 ## Done when
