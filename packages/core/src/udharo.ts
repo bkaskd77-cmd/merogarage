@@ -1,5 +1,5 @@
-import { BS_MAX_YEAR, bsDaysInMonth, bsToAd } from "./bs";
-import { fiscalYearStart } from "./documents";
+import { BS_MAX_YEAR, bsDaysInMonth, bsToAd, nepalDateBs } from "./bs";
+import { fiscalYearOf, fiscalYearStart } from "./documents";
 
 /**
  * Udharo the customer confirms, udharo ageing and report periods (Garage depth, Part A).
@@ -69,4 +69,36 @@ export function bsMonthRange(year: number, month: number): DateRange {
 export function fiscalYearRange(fy: number): DateRange {
   if (fy >= BS_MAX_YEAR) throw new Error("bs date out of range");
   return { from: fiscalYearStart(fy), to: iso(bsToAd(fy + 1, 3, bsDaysInMonth(fy + 1, 3))) };
+}
+
+/** What a report covers: one BS month, or one fiscal year (2083 = 2083/84, from 1 Shrawan). */
+export type ReportPeriod = { kind: "month"; year: number; month: number } | { kind: "fy"; fy: number };
+
+/** The period that contains `now` (Nepal time): this BS month, or this fiscal year. */
+export function currentPeriod(kind: ReportPeriod["kind"], now: Date = new Date()): ReportPeriod {
+  const bs = nepalDateBs(now);
+  const fy = fiscalYearOf(now);
+  if (!bs || fy == null) throw new Error("bs date out of range");
+  return kind === "month" ? { kind, year: bs.year, month: bs.month } : { kind, fy };
+}
+
+/** Nepal dates the period covers (both days included). Throws outside the calendar. */
+export function periodRange(p: ReportPeriod): DateRange {
+  return p.kind === "month" ? bsMonthRange(p.year, p.month) : fiscalYearRange(p.fy);
+}
+
+const periodIndex = (p: ReportPeriod) => (p.kind === "month" ? p.year * 12 + (p.month - 1) : p.fy);
+
+/** One period earlier (-1) or later (+1). Null outside the calendar, or later than the period of `now`. */
+export function shiftPeriod(p: ReportPeriod, delta: number, now: Date = new Date()): ReportPeriod | null {
+  const i = periodIndex(p) + delta;
+  const next: ReportPeriod = p.kind === "month" ? { kind: "month", year: Math.floor(i / 12), month: (i % 12) + 1 } : { kind: "fy", fy: i };
+  if (i > periodIndex(currentPeriod(p.kind, now))) return null;
+  try {
+    periodRange(next);
+    fiscalYearStart(next.kind === "fy" ? next.fy : next.year); // the calendar must cover the start too
+  } catch {
+    return null;
+  }
+  return next;
 }

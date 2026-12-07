@@ -70,6 +70,7 @@ export default function Today() {
                 <Split label={t("today.bank")} value={formatNpr(sum.money.bank_paisa, lang)} />
               </View>
               <Row label={t("today.month", { month: monthName })} value={formatNpr(sum.money.month_paisa, lang)} strong />
+              <Button variant="outline" title={t("reports.open")} onPress={() => router.push("/reports")} />
             </Card>
           ) : null}
 

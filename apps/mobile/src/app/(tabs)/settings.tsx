@@ -102,6 +102,13 @@ export default function Settings() {
 
       {garage && (garage.role === "owner" || garage.role === "manager") ? <BusinessCard garage={garage} /> : null}
 
+      {garage && (garage.role === "owner" || garage.role === "manager" || garage.role === "cashier") ? (
+        <Card>
+          <Heading>{t("reports.title")}</Heading>
+          <Button variant="outline" title={t("reports.open")} onPress={() => router.push("/reports")} />
+        </Card>
+      ) : null}
+
       {isOwner ? (
         <Card>
           <Heading>{t("settings.title")}</Heading>

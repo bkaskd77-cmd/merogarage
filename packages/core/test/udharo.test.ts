@@ -7,6 +7,7 @@ import {
   bsMonthRange,
   CONFIRM_RESULTS,
   confirmationCovers,
+  currentPeriod,
   fiscalYearRange,
   fiscalYearStart,
   isPayByDays,
@@ -14,7 +15,9 @@ import {
   MAX_REPORT_DAYS,
   PAY_BY_DAYS,
   payByPassed,
+  periodRange,
   rangeDays,
+  shiftPeriod,
   udharoAgeDays,
 } from "../src";
 
@@ -85,6 +88,27 @@ describe("report periods", () => {
   it("refuses months and years outside the calendar", () => {
     expect(() => bsMonthRange(2083, 13)).toThrow();
     expect(() => fiscalYearRange(2090)).toThrow(); // needs Asar 2091, outside the calendar
+  });
+});
+
+describe("report period picker", () => {
+  const now = new Date("2026-12-07T10:00:00Z"); // 21 Mangsir 2083
+  it("starts at this BS month or this fiscal year", () => {
+    expect(currentPeriod("month", now)).toEqual({ kind: "month", year: 2083, month: 8 });
+    expect(currentPeriod("fy", now)).toEqual({ kind: "fy", fy: 2083 });
+    expect(periodRange(currentPeriod("month", now))).toEqual(bsMonthRange(2083, 8));
+    expect(periodRange(currentPeriod("fy", now))).toEqual(fiscalYearRange(2083));
+  });
+  it("steps back across the year end, never into the future", () => {
+    expect(shiftPeriod({ kind: "month", year: 2083, month: 1 }, -1, now)).toEqual({ kind: "month", year: 2082, month: 12 });
+    expect(shiftPeriod({ kind: "month", year: 2082, month: 12 }, 1, now)).toEqual({ kind: "month", year: 2083, month: 1 });
+    expect(shiftPeriod({ kind: "month", year: 2083, month: 8 }, 1, now)).toBeNull();
+    expect(shiftPeriod({ kind: "fy", fy: 2083 }, -1, now)).toEqual({ kind: "fy", fy: 2082 });
+    expect(shiftPeriod({ kind: "fy", fy: 2083 }, 1, now)).toBeNull();
+  });
+  it("stops at the edge of the calendar", () => {
+    expect(shiftPeriod({ kind: "month", year: 2075, month: 1 }, -1, now)).toBeNull();
+    expect(shiftPeriod({ kind: "fy", fy: 2075 }, -1, now)).toBeNull();
   });
 });
 
