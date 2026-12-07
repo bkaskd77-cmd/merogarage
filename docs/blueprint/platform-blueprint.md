@@ -73,6 +73,8 @@ The research's main finding shapes everything: **almost every stakeholder needs 
 | 7 | **Partner layer:** brand mechanic programmes + genuine-part QR, insurer estimates/evidence, anonymous statistics, consented bank reports, partner API | Needs many mechanics, contracts and a lawyer's review |
 | Web | **Desktop screens** for dealers, parts sellers, fleets and owners/managers | Where those users work at desks (research: dealers have accounting/ERP but no customer layer); added per module, not before |
 
+**Order update (7 Dec 2026):** Step 2 was mostly built in the foundations, so Step 4 (parts) comes next, **garage side first**; seller replies wait for the lawyer (E-Commerce Act 2081). Then Step 3. Step 5 waits for a bank/authorised-centre partner. See `docs/decisions.md`.
+
 Release work (live database, backups, SMS login, Google Play; `docs/specs/step7-pilot.md` Parts C–F) waits until the owner asks for it.
 
 ## 9. What we will not build

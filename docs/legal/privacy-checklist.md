@@ -26,5 +26,12 @@ Plain-language list of what MeroGarage does with personal data now that vehicle 
 
 12. **Udharo confirmation (Garage depth):** the customer taps "I agree I still owe Rs X … pay within 7/15/30 days" on the receipt link (no IP or device saved). What weight does this have as evidence (Electronic Transactions Act 2063, Muluki Civil Code)? Is our wording safe, and should we store anything more (or less)?
 
+13. **E-Commerce Act 2081, parts quotes:** if parts sellers reply inside MeroGarage with price, availability and ready time, but the order and payment happen offline between garage and seller, is that "facilitating the sale … through an electronic platform" (s.2(g)) or only "providing information" (proviso to s.2(l))? Would an in-app "accept quote" button change the answer?
+14. **B2B scope:** buyers include institutions. Are garage–seller purchases in scope? Would each seller who answers need its own s.5 listing?
+15. **If we list under s.5:** which duties apply to a tool with no checkout and no payment (s.6 details, s.14, and the E-Commerce Directive 2082 rules on gateways, e-invoices, cyber audit)? Please supply the official Directive text.
+16. **Seller stock lists:** would a seller's private "usually in stock" list, with or without prices, count as listing goods for sale (s.14(e) seller agreements, s.6 details)?
+17. **Penalty route:** if we were found unlisted, is it s.22 (fine) or s.23 (prison possible)? Does a written legal opinion reduce that risk?
+18. **Garage estimates and receipts by link:** a garage sends its own estimate by our link and the customer approves it there (built). Is that e-commerce for the garage or for us under the 2081 Act? (Today: the garage is the only seller and pays nothing through us.)
+
 ## After the lawyer answers
 Record each answer in `docs/decisions.md`, change the app where needed, then mark this file "checked" with the date.
