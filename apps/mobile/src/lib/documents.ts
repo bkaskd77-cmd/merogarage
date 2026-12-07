@@ -1,9 +1,9 @@
-import type { DocKind, DocSnapshot, DocStatus } from "@garage/core";
-import * as Print from "expo-print";
-import * as Sharing from "expo-sharing";
+import { docNumberLabel, type DocKind, type DocSnapshot, type DocStatus } from "@garage/core";
 import { docCheckLink, linkPageReady } from "./config";
 import { docHtml, type PdfLabels } from "./doc-html";
 import { cached } from "./net";
+import { pdfFileName } from "./pdf-name";
+import { sharePdf } from "./pdf-share";
 import { supabase } from "./supabase";
 
 /** Locked estimates and receipts (Foundations Part 3). The database numbers, freezes and checks them. */
@@ -46,10 +46,5 @@ export async function cancelDocument(id: string, reason: string) {
 /** Makes the PDF on the phone (works offline once the document is saved) and opens the share sheet. */
 export async function shareDocPdf(doc: Doc, lang: "ne" | "en", labels: PdfLabels) {
   const html = docHtml(doc, lang, labels, linkPageReady ? docCheckLink(doc.check_token) : null);
-  const { uri } = await Print.printToFileAsync({ html, width: 595, height: 842 }); // A4 at 72 PPI
-  if (await Sharing.isAvailableAsync()) {
-    await Sharing.shareAsync(uri, { mimeType: "application/pdf", UTI: "com.adobe.pdf", dialogTitle: labels.title[doc.kind] });
-  } else {
-    await Print.printAsync({ uri });
-  }
+  await sharePdf(html, pdfFileName(docNumberLabel(doc.kind, doc.fiscal_year, doc.number)), labels.title[doc.kind]);
 }

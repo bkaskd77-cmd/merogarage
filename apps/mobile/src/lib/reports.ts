@@ -1,7 +1,6 @@
 import type { DateRange } from "@garage/core";
-import * as Print from "expo-print";
-import * as Sharing from "expo-sharing";
 import { cached } from "./net";
+import { sharePdf } from "./pdf-share";
 import { reportHtml, type GarageReport, type ReportLabels, type ReportMeta } from "./report-html";
 import { supabase } from "./supabase";
 
@@ -18,12 +17,6 @@ export const getGarageReport = (orgId: string, range: DateRange): Promise<Garage
   cached(`report:${orgId}:${range.from}:${range.to}`, () => getGarageReportLive(orgId, range));
 
 /** Makes the one-page PDF on the phone and opens the share sheet. */
-export async function shareReportPdf(report: GarageReport, meta: ReportMeta, lang: "ne" | "en", labels: ReportLabels) {
-  const html = reportHtml(report, meta, lang, labels);
-  const { uri } = await Print.printToFileAsync({ html, width: 595, height: 842 }); // A4 at 72 PPI
-  if (await Sharing.isAvailableAsync()) {
-    await Sharing.shareAsync(uri, { mimeType: "application/pdf", UTI: "com.adobe.pdf", dialogTitle: `${labels.title} · ${meta.period}` });
-  } else {
-    await Print.printAsync({ uri });
-  }
+export async function shareReportPdf(report: GarageReport, meta: ReportMeta, lang: "ne" | "en", labels: ReportLabels, fileName: string) {
+  await sharePdf(reportHtml(report, meta, lang, labels), fileName, `${labels.title} · ${meta.period}`);
 }

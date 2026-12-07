@@ -16,6 +16,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-nati
 import { errorKey } from "../lib/errors";
 import { uiLang } from "../lib/format";
 import { useOnlineAgain } from "../lib/net";
+import { pdfFileName } from "../lib/pdf-name";
 import { avgDaysText, type GarageReport, type ReportLabels, type ServiceStat } from "../lib/report-html";
 import { getGarageReport, shareReportPdf } from "../lib/reports";
 import { useGarage } from "../state/session";
@@ -60,6 +61,7 @@ export default function Reports() {
     period.kind === "month"
       ? `${(lang === "ne" ? BS_MONTHS_NE : BS_MONTHS_EN)[period.month - 1]} ${num(period.year)}`
       : t("reports.fyLabel", { fy: fiscalYearLabel(period.fy, lang) });
+  const fileName = pdfFileName(period.kind === "month" ? `report ${period.year}-${String(period.month).padStart(2, "0")}` : `report FY ${fiscalYearLabel(period.fy, "en")}`);
   const earlier = shiftPeriod(period, -1);
   const later = shiftPeriod(period, 1);
 
@@ -105,8 +107,10 @@ export default function Reports() {
     setBusy(true);
     setError(null);
     try {
-      await shareReportPdf(report, { garage: garage.orgName, period: periodText, printedAt: new Date() }, lang, labels());
+      await shareReportPdf(report, { garage: garage.orgName, period: periodText, printedAt: new Date() }, lang, labels(), fileName);
     } catch (e) {
+      // Dev only: the native message (no customer data) so a failing step can be found in the Metro log.
+      if (__DEV__) console.warn("report pdf failed:", (e as { code?: string })?.code, String((e as Error)?.message ?? e));
       setError(t(errorKey(e)));
     } finally {
       setBusy(false);
