@@ -1,6 +1,7 @@
 import {
   can,
   canMoveJob,
+  canSeeCosts,
   COMPLAINT_CHIPS,
   confirmationCovers,
   deliveryChecks,
@@ -64,6 +65,7 @@ import { JobBattery } from "../../screens/JobBattery";
 import { JobDocuments } from "../../screens/JobDocuments";
 import { PartAskedForm, PartOrderForm, PartStatus, PartsFooter, QUALITY_SOURCE, sellerName, useJobParts } from "../../screens/JobParts";
 import { JobPayments } from "../../screens/JobPayments";
+import { PurchaseForm } from "../../screens/PurchaseForm";
 import { JobPhotos } from "../../screens/JobPhotos";
 import { useGarage } from "../../state/session";
 import { Body, Button, Card, CardHeader, Check, Choices, Field, IconButton, Item, LineRow, Note, Pill, Row, Screen, Stepper, type StepState } from "../../ui/kit";
@@ -74,7 +76,8 @@ type Mode =
   | { kind: "details" }
   | { kind: "discount" }
   | { kind: "partOrder"; part: JobPart }
-  | { kind: "partAsked"; partIds: string[] };
+  | { kind: "partAsked"; partIds: string[] }
+  | { kind: "partCost"; part: JobPart; arrival: boolean };
 
 export default function JobCard() {
   const { t, i18n } = useTranslation();
@@ -92,7 +95,8 @@ export default function JobCard() {
   const [showStatus, setShowStatus] = useState(false);
   const [docsKey, setDocsKey] = useState(0);
   const [confirms, setConfirms] = useState<JobConfirmations | null>(null);
-  const jp = useJobParts(id, garage?.orgId, job?.status);
+  const costs = !!garage && canSeeCosts(garage.role);
+  const jp = useJobParts(id, garage?.orgId, job?.status, costs);
 
   const reload = useCallback(async () => {
     try {
@@ -136,6 +140,23 @@ export default function JobCard() {
     setMode({ kind: "view" });
     await reload();
   };
+  const billPart = (p: JobPart) => setMode({ kind: "line", line: null, fromPart: { part: p, seller: sellerName(jp.sellers, p.seller_id) } });
+  /** When a part arrives, make sure it gets charged: no line yet → add it to the bill; line still at Rs 0 → add the price. */
+  const billCheck = (p: JobPart) => {
+    if (!isOpenStatus(job.status)) return;
+    const line = lines.find((l) => l.id === p.line_id);
+    if (!p.line_id) {
+      Alert.alert(t("parts.billAsk", { name: p.name }), "", [
+        { text: t("parts.skip"), style: "cancel" },
+        { text: t("parts.billYes"), onPress: () => billPart(p) },
+      ]);
+    } else if (line && !line.pending && line.unit_price_paisa === 0 && line.part_source !== "customer_brought") {
+      Alert.alert(t("parts.priceAsk", { name: line.description }), "", [
+        { text: t("parts.skip"), style: "cancel" },
+        { text: t("parts.priceYes"), onPress: () => setMode({ kind: "line", line }) },
+      ]);
+    }
+  };
   if (mode.kind === "line") {
     const part = mode.line ? jp.parts.find((p) => p.line_id === mode.line!.id) : undefined;
     const lineDone = async () => {
@@ -177,6 +198,27 @@ export default function JobCard() {
         sellers={jp.sellers}
         onDone={() => setMode({ kind: "view" })}
         onSaved={(first) => void ordered(first)}
+      />
+    );
+  }
+  if (mode.kind === "partCost") {
+    const { part, arrival } = mode;
+    const line = lines.find((l) => l.id === part.line_id);
+    const costDone = async () => {
+      setMode({ kind: "view" });
+      await jp.reload();
+      if (arrival) billCheck(part);
+    };
+    return (
+      <PurchaseForm
+        orgId={job.org_id}
+        title={t("purchase.title", { name: line?.description ?? part.name })}
+        sellers={jp.sellers}
+        part={part}
+        description={line?.description ?? part.name}
+        qty={line?.qty ?? part.qty}
+        later={arrival}
+        onDone={() => void costDone()}
       />
     );
   }
@@ -279,25 +321,18 @@ export default function JobCard() {
   const jobNo = job.number > 0 ? `#${num(job.number)}` : t("job.newNo");
   const headerSub = [jobNo, job.asset ? vehicleLine(job.asset.attributes, t) : "", job.customer?.name ?? ""].filter(Boolean).join(" · ");
   const approvalTone = approval === "approved" ? "ok" : approval === "changed" ? "danger" : "warn";
-  const billPart = (p: JobPart) => setMode({ kind: "line", line: null, fromPart: { part: p, seller: sellerName(jp.sellers, p.seller_id) } });
-  /** When a part arrives, make sure it gets charged: no line yet → add it to the bill; line still at Rs 0 → add the price. */
+  /** A part arrived: owner, manager and cashier first note what it cost (or "Later"), then the bill check. */
+  const costFor = (p: JobPart) => (costs ? (jp.costs[p.id] ?? null) : undefined);
   const partStep = (p: JobPart, status: "arrived" | "not_needed") =>
     run(async () => {
       await updatePart(p.id, { status });
       await jp.reload();
-      if (status !== "arrived" || !open) return;
-      const line = lines.find((l) => l.id === p.line_id);
-      if (!p.line_id) {
-        Alert.alert(t("parts.billAsk", { name: p.name }), "", [
-          { text: t("parts.skip"), style: "cancel" },
-          { text: t("parts.billYes"), onPress: () => billPart(p) },
-        ]);
-      } else if (line && !line.pending && line.unit_price_paisa === 0 && line.part_source !== "customer_brought") {
-        Alert.alert(t("parts.priceAsk", { name: line.description }), "", [
-          { text: t("parts.skip"), style: "cancel" },
-          { text: t("parts.priceYes"), onPress: () => setMode({ kind: "line", line }) },
-        ]);
+      if (status !== "arrived") return;
+      if (costFor(p) === null) {
+        await jp.reloadSellers();
+        return setMode({ kind: "partCost", part: { ...p, status: "arrived" }, arrival: true });
       }
+      billCheck(p);
     });
   const partStatus = (p: JobPart, unlinked = false) => (
     <PartStatus
@@ -313,6 +348,11 @@ export default function JobCard() {
       onArrived={() => void partStep(p, "arrived")}
       onNotNeeded={() => void partStep(p, "not_needed")}
       onBill={() => billPart(p)}
+      cost={costFor(p)}
+      onCost={() => {
+        void jp.reloadSellers();
+        setMode({ kind: "partCost", part: p, arrival: false });
+      }}
     />
   );
 

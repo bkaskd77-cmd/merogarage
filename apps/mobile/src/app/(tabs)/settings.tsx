@@ -119,6 +119,12 @@ export default function Settings() {
       ) : null}
 
       <Card>
+        <Heading>{t("sellers.title")}</Heading>
+        <Note>{t("sellers.settingsNote")}</Note>
+        <Button variant="outline" title={t("sellers.open")} onPress={() => router.push("/sellers")} />
+      </Card>
+
+      <Card>
         <Heading>{t("reminders.settingsTitle")}</Heading>
         <Button variant="outline" title={t("reminders.open")} onPress={() => router.push("/reminders")} />
         {days && canEditReminders ? (

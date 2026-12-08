@@ -1,6 +1,6 @@
 # Parts desk spec (blueprint Step 4, garage side first)
 
-Owner: Claude (PM/architect) · Reviewer/approver: you · Status: **Part A done** (merged 8 Dec 2026, owner phone-tested) · Part B next · Part C waits for the lawyer
+Owner: Claude (PM/architect) · Reviewer/approver: you · Status: **Part A done** (merged 8 Dec 2026, owner phone-tested) · **Part B1 built** (8 Dec 2026, waiting for phone test) · B2 reports next · Part C waits for the lawyer
 Evidence: `docs/research/2026-12-07-next-module.md` (and the 30 Nov stakeholder research).
 Pain: parts are the garages' second-biggest pain (score 18, daily). Parts are slow (EV parts take weeks to months), sometimes fake, and the customer keeps calling "when is my bike ready?". Today the garage tracks pending parts in its head and in chat threads.
 
@@ -46,12 +46,18 @@ Pain: parts are the garages' second-biggest pain (score 18, daily). Parts are sl
 **Offline:** reading works from the saved copy; adding and changing parts need internet in Part A (like payments and photos). The share sheet itself works offline.
 **Data:** `part_requests` (org, job, vehicle, name, qty, part number, note, status, seller, expected date, quality, asked/ordered/arrived times, created by) and `part_asks` (part, seller name/id, asked at). `part_sellers` (garage's private seller book: name, phone, area, notes). RLS by garage; indexes on (org, status, expected date) and (job). Pagination everywhere.
 
-## Part B — seller book and purchases (garage's own bookkeeping)
-- **Seller book** (Settings → Sellers, and from "Asked whom?"): name, phone, area, what they sell (bike / car / EV; genuine dealer / local / used), notes. Call or message a seller from here.
-- **Purchase** when a part arrives: price paid (cost), paid now (cash / QR / bank) or **on credit**.
-- **Seller dues:** what the garage owes each seller, oldest first, with ageing; record a payment to a seller. Only recorded: money goes directly from garage to seller, never through us.
-- **Costs are private:** purchase prices and seller dues are seen by owner, manager and cashier only, enforced by the database (mechanics never see costs).
-- **Reports** (from Garage depth) gain: parts bought, parts sold, parts margin, seller dues now.
+## Part B — seller book, purchases and seller dues (garage's own bookkeeping)
+Pain: garages buy parts on credit from several shops and keep the dues in a notebook or memory; they overpay, pay twice, or a shop says "you owe more". Part B is the mirror of udharo: what **the garage owes its sellers**. We only record it; money goes directly from garage to seller, never through us (rule 8).
+
+**Who sees money:** purchase costs, payments to sellers and seller dues are seen and recorded only by **owner, manager and cashier** (the roles that already see reports), enforced by the database. Mechanics see sellers' names and phones, never costs. Cancelling an entry: owner/manager, with a reason (like customer payments). Nothing is ever deleted.
+
+**B1 — sellers, purchases, dues (this step)**
+- **Sellers screen** (Settings → Parts sellers; Today → "You owe sellers" for owner/manager/cashier): search, add, all sellers by name. Owner/manager/cashier see **"You owe sellers: Rs X"** and the sellers owed, oldest unpaid first, with age (0–30 / 31–60 / 61–90 / 90+ days).
+- **Seller page:** name, phone (Call / WhatsApp), area, what they sell (two-wheeler / car / EV), notes; Edit. Owner/manager/cashier also see: **due now**, **Pay seller** (amount, default the full due; cash / QR / bank; never more than the due), **Add purchase** (for things bought outside a job, e.g. oil stock), and the list of purchases and payments (newest first, 30 per page). Tap an entry → cancel it with a reason (owner/manager).
+- **Cost when a part arrives:** when owner/manager/cashier tap **Arrived / Got it**, a short screen asks: seller (filled in), **what you paid** (total for the qty), **paid how**: paid in full / on credit / part paid (+ amount), and cash / QR / bank. "Skip" just marks it arrived. A mechanic's tap only marks it arrived; the part then shows **Add cost** to owner/manager/cashier. Then the bill checks from Part A run as before.
+- **Purchase date:** today by default; up to 60 days back (late entries), never in the future.
+
+**B2 — reports (next step, after B1 review):** parts bought (cost), parts sold (part lines on delivered jobs), parts margin per job where the cost is known, and seller dues now, in the existing monthly / fiscal-year report and its PDF.
 
 ## Part C — seller replies (after the lawyer)
 Sellers who join are matched to garages' seller-book entries **by phone number**, so a garage sees "on MeroGarage" next to a seller it already uses and chooses whether to ask through the app. The seller gets a link with the ask (no app, no login) and taps: have it / not, price, ready when, genuine / local / used. Replies are seen only by the garage that asked. Later: the parts-seller workspace (requests from many garages, quotes, garage credit accounts) as in the blueprint. **Not started until the lawyer answers** questions 13–17 in `docs/legal/privacy-checklist.md`.
@@ -67,7 +73,7 @@ Sellers who join are matched to garages' seller-book entries **by phone number**
 - [x] (Part A) A front-desk user adds two parts to a job and sends one ask to a seller on WhatsApp in under 30 seconds; the message has the vehicle but no customer name, phone or plate.
 - [x] (Part A) Ordered parts show the expected date; late parts are red on the job, the parts list and Today; the customer message and the link page show the expected date.
 - [x] (Part A) Parts live on their job lines; a part arriving without a line is offered onto the bill with source and seller filled in; Rs 0 and unbilled parts are flagged on arrival and at delivery.
-- [ ] Security tests: [x] garage B can't see A's parts, asks or sellers (Part A); [ ] (Part B) mechanics can't read purchase prices or seller dues.
+- [x] Security tests: garage B can't see A's parts, asks or sellers (Part A); mechanics can't read purchase prices or seller dues, garage B can't see or write A's money (Part B1, `seller_dues.test.sql`, 31 tests).
 - [x] (Part A) typecheck, lint, unit, worker and SQL tests pass; older app versions keep working (expand-only migrations 029–031).
 
 ## Decided by Claude (PM); you may change any of these

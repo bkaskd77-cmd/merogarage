@@ -1,4 +1,4 @@
-import { adToBs, BS_MONTHS_EN, BS_MONTHS_NE, formatBs, formatNpr, nepalDateBs, OPEN_STATUSES, toNepaliDigits } from "@garage/core";
+import { adToBs, BS_MONTHS_EN, BS_MONTHS_NE, canSeeCosts, formatBs, formatNpr, nepalDateBs, OPEN_STATUSES, toNepaliDigits } from "@garage/core";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,6 +8,7 @@ import { uiLang } from "../../lib/format";
 import { peek, useOnlineAgain } from "../../lib/net";
 import { markFirstScreen } from "../../lib/perf";
 import { partsSummary } from "../../lib/parts";
+import { sellerDuesTotal } from "../../lib/purchases";
 import { getTodaySummary, type TodaySummary } from "../../lib/today";
 import { useGarage } from "../../state/session";
 import { Button, Card, CardHeader, Fab, Note, Row, Screen } from "../../ui/kit";
@@ -21,8 +22,10 @@ export default function Today() {
   const [sum, setSum] = useState<TodaySummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [parts, setParts] = useState<{ open: number; late: number } | null>(null);
+  const [owe, setOwe] = useState<{ sellers: number; due_paisa: number } | null>(null);
   const num = (n: number) => (lang === "ne" ? toNepaliDigits(String(n)) : String(n));
   const orgId = garage?.orgId;
+  const costs = !!garage && canSeeCosts(garage.role);
   const online = useOnlineAgain();
   useEffect(() => {
     if (sum) markFirstScreen();
@@ -44,10 +47,15 @@ export default function Today() {
       partsSummary(orgId)
         .then((p) => live && setParts(p))
         .catch(() => undefined);
+      if (costs) {
+        sellerDuesTotal(orgId)
+          .then((o) => live && setOwe(o))
+          .catch(() => undefined);
+      }
       return () => {
         live = false;
       };
-    }, [orgId, t, online]),
+    }, [orgId, costs, t, online]),
   );
 
   if (!garage) return null;
@@ -107,6 +115,16 @@ export default function Today() {
             <Text style={s.tileLink}>{t("dues.see")}</Text>
           </Pressable>
 
+          {costs && owe && owe.due_paisa > 0 ? (
+            <Pressable onPress={() => router.push("/sellers")} accessibilityRole="button" style={({ pressed }) => [s.tile, s.tileOwe, pressed && s.pressed]}>
+              <View style={{ flex: 1 }}>
+                <Text style={[s.tileLabel, s.tileOweText]}>{t("sellers.youOwe", { n: num(owe.sellers) })}</Text>
+                <Text style={[s.tileValue, s.tileOweText]}>{formatNpr(owe.due_paisa, lang)}</Text>
+              </View>
+              <Text style={[s.tileLink, s.tileOweText]}>{t("dues.see")}</Text>
+            </Pressable>
+          ) : null}
+
           <Card>
             <CardHeader title={t("reminders.title")} />
             {sum.reminders.due_today > 0 ? (
@@ -141,5 +159,7 @@ const s = StyleSheet.create({
   tileLabel: { fontFamily: fonts.regular, fontSize: 13, color: colors.warn },
   tileValue: { fontFamily: fonts.bold, fontSize: 20, color: colors.warn },
   tileLink: { fontFamily: fonts.semibold, fontSize: 15, color: colors.warn },
+  tileOwe: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
+  tileOweText: { color: colors.text },
   pressed: { opacity: 0.8 },
 });

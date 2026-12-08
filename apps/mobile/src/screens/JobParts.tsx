@@ -1,6 +1,7 @@
 import {
   EXPECTED_PICKS,
   expectedOnFor,
+  formatNpr,
   isOpenPart,
   MAX_PARTS_PER_ASK,
   PART_QUALITIES,
@@ -21,6 +22,7 @@ import { Pressable, Share, StyleSheet, Text, View } from "react-native";
 import { errorKey } from "../lib/errors";
 import { bsDate, nationalPhone, uiLang } from "../lib/format";
 import { garagePhone, listJobParts, listSellers, recordAsks, saveSeller, updatePart, type JobPart, type PartSeller } from "../lib/parts";
+import { jobPartCosts } from "../lib/purchases";
 import { BsDatePicker } from "../ui/BsDatePicker";
 import { Button, Check, Choices, Field, Note, Pill, Screen, type PillTone } from "../ui/kit";
 import { colors, fonts, radius } from "../ui/theme";
@@ -34,10 +36,12 @@ import { colors, fonts, radius } from "../ui/theme";
 type LineInfo = { description: string; qty: number; part_number?: string | null };
 type PartsJob = { id: string; org_id: string; status: JobStatus; asset: { attributes: Partial<VehicleAttributes> } | null; customer: { name: string } | null };
 
-/** The job's parts and the garage's sellers. Parts are extra: if they fail to load, the job page still shows. */
-export function useJobParts(jobId: string | undefined, orgId: string | undefined, jobStatus: JobStatus | undefined) {
+/** The job's parts and the garage's sellers; with costs (owner, manager, cashier) also what was paid per part.
+ *  Parts are extra: if they fail to load, the job page still shows. */
+export function useJobParts(jobId: string | undefined, orgId: string | undefined, jobStatus: JobStatus | undefined, withCosts = false) {
   const [parts, setParts] = useState<JobPart[]>([]);
   const [sellers, setSellers] = useState<PartSeller[]>([]);
+  const [costs, setCosts] = useState<Record<string, number>>({});
   const reloadSellers = useCallback(async () => {
     if (orgId) setSellers(await listSellers(orgId).catch(() => []));
   }, [orgId]);
@@ -46,8 +50,12 @@ export function useJobParts(jobId: string | undefined, orgId: string | undefined
     const rows = await listJobParts(jobId).catch(() => null);
     if (!rows) return;
     setParts(rows);
+    if (withCosts && rows.some((p) => p.status === "ordered" || p.status === "arrived")) {
+      const c = await jobPartCosts(jobId).catch(() => null);
+      if (c) setCosts(c);
+    }
     if (rows.some((p) => p.seller_id || p.asks.length > 0)) await reloadSellers();
-  }, [jobId, reloadSellers]);
+  }, [jobId, withCosts, reloadSellers]);
   // Also when the job moves: closing it turns parts not yet ordered into "not needed".
   useEffect(() => {
     void reload();
@@ -57,7 +65,7 @@ export function useJobParts(jobId: string | undefined, orgId: string | undefined
   /** Parts without a line: still coming (their line was deleted after ordering, or they are older), or arrived and
    *  not yet on the bill. They stay visible until billed or "not needed", so the garage never loses the money. */
   const unlinked = useMemo(() => parts.filter((p) => !p.line_id && (isOpenPart(p.status) || p.status === "arrived")), [parts]);
-  return { parts, sellers, byLine, unlinked, reload, reloadSellers };
+  return { parts, sellers, costs, byLine, unlinked, reload, reloadSellers };
 }
 
 export const sellerName = (sellers: PartSeller[], id: string | null) => (id ? sellers.find((s) => s.id === id)?.name : undefined);
@@ -76,6 +84,8 @@ export function PartStatus({
   onArrived,
   onNotNeeded,
   onBill,
+  cost,
+  onCost,
 }: {
   part: JobPart;
   sellers: PartSeller[];
@@ -86,6 +96,9 @@ export function PartStatus({
   onArrived: () => void;
   onNotNeeded: () => void;
   onBill: () => void;
+  /** What was paid for it (owner, manager, cashier): a number, null when not recorded yet, undefined for others. */
+  cost?: number | null;
+  onCost?: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const lang = uiLang(i18n.language);
@@ -101,6 +114,7 @@ export function PartStatus({
     part.status === "ordered" && part.expected_on ? t("parts.expected", { date: bsDate(part.expected_on, lang) }) : "",
     (part.status === "ordered" || part.status === "arrived") && from ? t("parts.from", { seller: from }) : "",
     part.quality ? t(`parts.qualities.${part.quality}`) : "",
+    typeof cost === "number" ? t("purchase.costShown", { amount: formatNpr(cost, lang) }) : "",
     unlinked ? t("parts.notOnBill") : "",
   ]
     .filter(Boolean)
@@ -113,6 +127,7 @@ export function PartStatus({
   if (part.status === "ordered" && jobOpen && !unlinked) buttons.push({ label: t("common.edit"), onPress: onOrder });
   else if (isOpenPart(part.status) && (unlinked || !jobOpen)) buttons.push({ label: t("parts.notNeeded"), onPress: onNotNeeded });
   if (part.status === "arrived" && unlinked && jobOpen) buttons.push({ label: t("parts.billYes"), onPress: onBill });
+  if (part.status === "arrived" && cost === null && onCost) buttons.push({ label: t("purchase.addCost"), onPress: onCost });
 
   return (
     <View style={s.wrap}>
@@ -231,7 +246,7 @@ export function PartsFooter({
 }
 
 /** Seller name with the garage's own sellers as chips; the phone only when the seller has none yet. */
-function SellerPicker({
+export function SellerPicker({
   label,
   sellers,
   name,
