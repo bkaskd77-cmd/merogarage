@@ -1,6 +1,6 @@
 # Parts desk spec (blueprint Step 4, garage side first)
 
-Owner: Claude (PM/architect) · Reviewer/approver: you · Status: **Draft for review** · 7 Dec 2026
+Owner: Claude (PM/architect) · Reviewer/approver: you · Status: **Part A done** (merged 8 Dec 2026, owner phone-tested) · Part B next · Part C waits for the lawyer
 Evidence: `docs/research/2026-12-07-next-module.md` (and the 30 Nov stakeholder research).
 Pain: parts are the garages' second-biggest pain (score 18, daily). Parts are slow (EV parts take weeks to months), sometimes fake, and the customer keeps calling "when is my bike ready?". Today the garage tracks pending parts in its head and in chat threads.
 
@@ -64,11 +64,11 @@ Sellers who join are matched to garages' seller-book entries **by phone number**
 - Old app versions: they never see parts (new tables only); nothing they use changes.
 
 ## Done when
-- [ ] A front-desk user adds two parts to a job and sends one ask to a seller on WhatsApp in under 30 seconds; the message has the vehicle but no customer name, phone or plate.
-- [ ] Ordered parts show the expected date; late parts are red on the job, the parts list and Today; the customer message and the link page show the expected date.
-- [ ] Arrived parts become job lines with source and seller filled in.
-- [ ] Security tests: garage B can't see A's parts, asks or sellers; (Part B) mechanics can't read purchase prices or seller dues.
-- [ ] typecheck, lint, unit, worker and SQL tests pass; older app versions keep working.
+- [x] (Part A) A front-desk user adds two parts to a job and sends one ask to a seller on WhatsApp in under 30 seconds; the message has the vehicle but no customer name, phone or plate.
+- [x] (Part A) Ordered parts show the expected date; late parts are red on the job, the parts list and Today; the customer message and the link page show the expected date.
+- [x] (Part A) Parts live on their job lines; a part arriving without a line is offered onto the bill with source and seller filled in; Rs 0 and unbilled parts are flagged on arrival and at delivery.
+- [ ] Security tests: [x] garage B can't see A's parts, asks or sellers (Part A); [ ] (Part B) mechanics can't read purchase prices or seller dues.
+- [x] (Part A) typecheck, lint, unit, worker and SQL tests pass; older app versions keep working (expand-only migrations 029–031).
 
 ## Decided by Claude (PM); you may change any of these
 1. Garage side first; seller replies wait for the lawyer.
