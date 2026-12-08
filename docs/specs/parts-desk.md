@@ -17,9 +17,9 @@ Pain: parts are the garages' second-biggest pain (score 18, daily). Parts are sl
 | **C** | Seller replies by link, then the parts-seller workspace (blueprint Step 4 proper) | **The lawyer's answer** on the E-Commerce Act; then its own spec update |
 
 ## Part A — parts on the job
-**Where:** Job page → new card **"Parts to get"** (below the work lines). Also **Today → "Parts waiting"** (count, late ones in red) → the list of all open parts across jobs.
+**Where:** Job page → **"Work and parts"**: each part line can carry its getting status, shown right under the line with its next buttons (changed 8 Dec 2026 after the owner's phone test: one list, not two). Also **Today → "Parts waiting"** (count, late ones in red) → the list of all open parts across jobs.
 
-**Add a part to get** (any staff, open job): name (required), qty (default 1), part number (optional), note (optional). One tap from an existing part line: "Need to order this".
+**Add a part to get** (any staff, open job): add or edit a **part line** and tick **"Need to get this part (not in stock)"**. The price can be 0 until the seller answers. Unticking before ordering makes it "not needed". The status lives in `part_requests` linked to the line, never on the line itself, so it never changes the estimate or the approval.
 
 **Ask sellers** (any staff): builds a short message and opens the phone's share sheet (WhatsApp / Viber / SMS / any app):
 > Namaste. Do you have these parts for **Honda Shine 2022 (petrol)**? 1) Clutch plate × 1 (part no. 22201-K…) 2) … Price and when ready? — **<garage name>, <garage phone>**
@@ -29,7 +29,8 @@ Pain: parts are the garages' second-biggest pain (score 18, daily). Parts are sl
 
 **Status per part:** To get → Asked → Ordered → Arrived (or Not needed).
 - **Ordered:** from which seller, **expected date** (BS calendar; quick picks Today / Tomorrow / 3 days / 1 week / other), optional quality the seller promised: genuine / local / used.
-- **Arrived:** one tap. If the job has no line for it yet, the app offers to add the part line, with source (genuine dealer / local seller / used) and seller filled in (the F6 capture we already have).
+- **Buttons under the line:** To get / Asked → **Ordered** · **Got it**; Ordered → **Arrived** · **Edit** (date, seller, quality). Arrived shows ✓ with the seller.
+- **Line deleted:** a part not yet ordered becomes "not needed"; an ordered part stays (it is coming) and shows under the lines as "not on the bill", with Arrived / Not needed.
 - When a part is ordered and the job is still "Working", the app offers **"Set job to Waiting parts?"** (one tap, never automatic).
 - Late = expected date passed and not arrived (red on the card, the list and Today).
 
@@ -51,7 +52,7 @@ Pain: parts are the garages' second-biggest pain (score 18, daily). Parts are sl
 - **Reports** (from Garage depth) gain: parts bought, parts sold, parts margin, seller dues now.
 
 ## Part C — seller replies (after the lawyer)
-The seller gets a link with the ask (no app, no login) and taps: have it / not, price, ready when, genuine / local / used. Replies are seen only by the garage that asked. Later: the parts-seller workspace (requests from many garages, quotes, garage credit accounts) as in the blueprint. **Not started until the lawyer answers** questions 13–17 in `docs/legal/privacy-checklist.md`.
+Sellers who join are matched to garages' seller-book entries **by phone number**, so a garage sees "on MeroGarage" next to a seller it already uses and chooses whether to ask through the app. The seller gets a link with the ask (no app, no login) and taps: have it / not, price, ready when, genuine / local / used. Replies are seen only by the garage that asked. Later: the parts-seller workspace (requests from many garages, quotes, garage credit accounts) as in the blueprint. **Not started until the lawyer answers** questions 13–17 in `docs/legal/privacy-checklist.md`.
 
 ## Edge cases
 - The job is delivered or cancelled while parts are open → parts become "Not needed" unless they were ordered (those stay, marked "job closed", so the garage remembers the order).

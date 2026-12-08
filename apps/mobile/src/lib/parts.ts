@@ -9,6 +9,8 @@ import { supabase } from "./supabase";
 
 export type JobPart = {
   id: string;
+  /** The work line this part is for (null for parts added before lines carried them, or whose line was deleted). */
+  line_id: string | null;
   name: string;
   qty: number;
   part_number: string | null;
@@ -25,7 +27,7 @@ export type JobPart = {
   asks: { seller_id: string; asked_at: string }[];
 };
 const COLS =
-  "id, name, qty, part_number, note, status, seller_id, expected_on, quality, asked_at, ordered_at, arrived_at, created_by, created_at, asks:part_asks(seller_id, asked_at)";
+  "id, line_id, name, qty, part_number, note, status, seller_id, expected_on, quality, asked_at, ordered_at, arrived_at, created_by, created_at, asks:part_asks(seller_id, asked_at)";
 
 async function listJobPartsLive(jobId: string): Promise<JobPart[]> {
   const { data, error } = await supabase.from("part_requests").select(COLS).eq("job_id", jobId).order("created_at").range(0, 29);
@@ -34,10 +36,11 @@ async function listJobPartsLive(jobId: string): Promise<JobPart[]> {
 }
 export const listJobParts = (jobId: string): Promise<JobPart[]> => cached(`job.parts:${jobId}`, () => listJobPartsLive(jobId));
 
-export async function addPart(orgId: string, jobId: string, p: PartRequestInput) {
+/** "Need to get" on a part line: the part starts as "to get", linked to that line. */
+export async function addPart(orgId: string, jobId: string, lineId: string, p: PartRequestInput) {
   const { error } = await supabase
     .from("part_requests")
-    .insert({ org_id: orgId, job_id: jobId, name: p.name, qty: p.qty, part_number: p.partNumber ?? null, note: p.note ?? null });
+    .insert({ org_id: orgId, job_id: jobId, line_id: lineId, name: p.name, qty: p.qty, part_number: p.partNumber ?? null, note: p.note ?? null });
   if (error) throw error;
 }
 
@@ -45,13 +48,6 @@ export type PartPatch = Partial<{ status: PartStatus; expected_on: string | null
 export async function updatePart(id: string, patch: PartPatch) {
   const { error } = await supabase.from("part_requests").update(patch).eq("id", id);
   if (error) throw error;
-}
-
-/** Before ordering only, by whoever added it or the owner/manager (the database refuses others). */
-export async function removePart(id: string) {
-  const { data, error } = await supabase.from("part_requests").delete().eq("id", id).select("id");
-  if (error) throw error;
-  if (!data?.length) throw new Error("forbidden");
 }
 
 // ---------------------------------------------------------------- the garage's seller book

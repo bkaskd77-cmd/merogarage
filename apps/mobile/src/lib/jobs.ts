@@ -206,7 +206,8 @@ export async function approveInPerson(id: string, version: number) {
 }
 
 /** Add a work/parts line: at once when online, else saved on the phone (in order behind this job's other changes). */
-export async function addLineAnywhere(jobId: string, line: JobLineInput, position: number) {
+/** Adds a line now, or queues it when offline. The id is made here, so the caller knows it either way. */
+export async function addLineAnywhere(jobId: string, line: JobLineInput, position: number): Promise<{ id: string; sent: boolean }> {
   await ensureQueue();
   const p: LineAddPayload = {
     id: newId(),
@@ -225,13 +226,14 @@ export async function addLineAnywhere(jobId: string, line: JobLineInput, positio
     try {
       await sendLineAdd(p);
       markOnline();
-      return;
+      return { id: p.id, sent: true };
     } catch (e) {
       if (!isNetworkError(e)) throw e;
     }
   }
   await enqueue("line.add", p);
   void syncNow();
+  return { id: p.id, sent: false };
 }
 
 /** Change status from what the phone shows. If someone else changed it meanwhile, the server refuses. */

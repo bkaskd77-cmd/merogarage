@@ -11,6 +11,7 @@ import {
   jobLineSchema,
   LINE_KINDS,
   nextStatus,
+  PART_QTY_MAX,
   PART_SOURCES,
   payByPassed,
   rupeesToPaisa,
@@ -21,7 +22,7 @@ import {
   type PartSource,
 } from "@garage/core";
 import { useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Alert, Linking, Share } from "react-native";
 import { listJobBattery } from "../../lib/battery";
@@ -57,16 +58,23 @@ import {
   type Suggestion,
 } from "../../lib/jobs";
 import { jobConfirmations, type JobConfirmations } from "../../lib/payments";
+import { addPart, updatePart, type JobPart } from "../../lib/parts";
 import { listJobPhotos } from "../../lib/photos";
 import { JobBattery } from "../../screens/JobBattery";
 import { JobDocuments } from "../../screens/JobDocuments";
-import { JobParts, type PartLinePreset } from "../../screens/JobParts";
+import { PartAskedForm, PartOrderForm, PartStatus, PartsFooter, useJobParts } from "../../screens/JobParts";
 import { JobPayments } from "../../screens/JobPayments";
 import { JobPhotos } from "../../screens/JobPhotos";
 import { useGarage } from "../../state/session";
-import { Body, Button, Card, CardHeader, Choices, Field, IconButton, Item, LineRow, Note, Pill, Row, Screen, Stepper, type StepState } from "../../ui/kit";
+import { Body, Button, Card, CardHeader, Check, Choices, Field, IconButton, Item, LineRow, Note, Pill, Row, Screen, Stepper, type StepState } from "../../ui/kit";
 
-type Mode = { kind: "view" } | { kind: "line"; line: JobLine | null; preset?: PartLinePreset } | { kind: "details" } | { kind: "discount" };
+type Mode =
+  | { kind: "view" }
+  | { kind: "line"; line: JobLine | null }
+  | { kind: "details" }
+  | { kind: "discount" }
+  | { kind: "partOrder"; part: JobPart }
+  | { kind: "partAsked"; partIds: string[] };
 
 export default function JobCard() {
   const { t, i18n } = useTranslation();
@@ -84,6 +92,7 @@ export default function JobCard() {
   const [showStatus, setShowStatus] = useState(false);
   const [docsKey, setDocsKey] = useState(0);
   const [confirms, setConfirms] = useState<JobConfirmations | null>(null);
+  const jp = useJobParts(id, garage?.orgId, job?.status);
 
   const reload = useCallback(async () => {
     try {
@@ -127,7 +136,49 @@ export default function JobCard() {
     setMode({ kind: "view" });
     await reload();
   };
-  if (mode.kind === "line") return <LineForm job={job} line={mode.line} preset={mode.preset} position={lines.length} onDone={done} />;
+  if (mode.kind === "line") {
+    const part = mode.line ? jp.parts.find((p) => p.line_id === mode.line!.id) : undefined;
+    const lineDone = async () => {
+      await done();
+      await jp.reload();
+    };
+    return <LineForm job={job} line={mode.line} part={part} position={lines.length} onDone={lineDone} />;
+  }
+  if (mode.kind === "partAsked") {
+    const askedDone = async () => {
+      setMode({ kind: "view" });
+      await jp.reload();
+    };
+    return <PartAskedForm orgId={job.org_id} partIds={mode.partIds} sellers={jp.sellers} onDone={() => void askedDone()} />;
+  }
+  if (mode.kind === "partOrder") {
+    const part = mode.part;
+    const ordered = async (firstOrder: boolean) => {
+      setMode({ kind: "view" });
+      await jp.reload();
+      if (!firstOrder || (job.status !== "received" && job.status !== "working") || !canMoveJob(job.status, "waiting_parts", garage.role)) return;
+      Alert.alert(t("parts.setWaiting"), "", [
+        { text: t("common.cancel"), style: "cancel" },
+        {
+          text: t("parts.setWaitingYes"),
+          onPress: () =>
+            void moveStatus(job, "waiting_parts")
+              .then(reload)
+              .catch((e) => setError(t(errorKey(e)))),
+        },
+      ]);
+    };
+    return (
+      <PartOrderForm
+        orgId={job.org_id}
+        part={part}
+        name={lines.find((l) => l.id === part.line_id)?.description ?? part.name}
+        sellers={jp.sellers}
+        onDone={() => setMode({ kind: "view" })}
+        onSaved={(first) => void ordered(first)}
+      />
+    );
+  }
   if (mode.kind === "details") return <DetailsForm job={job} staff={staff} onDone={done} />;
   if (mode.kind === "discount") return <DiscountForm job={job} onDone={done} />;
 
@@ -217,6 +268,26 @@ export default function JobCard() {
   const jobNo = job.number > 0 ? `#${num(job.number)}` : t("job.newNo");
   const headerSub = [jobNo, job.asset ? vehicleLine(job.asset.attributes, t) : "", job.customer?.name ?? ""].filter(Boolean).join(" · ");
   const approvalTone = approval === "approved" ? "ok" : approval === "changed" ? "danger" : "warn";
+  const partStep = (p: JobPart, status: "arrived" | "not_needed") =>
+    run(async () => {
+      await updatePart(p.id, { status });
+      await jp.reload();
+    });
+  const partStatus = (p: JobPart, unlinked = false) => (
+    <PartStatus
+      part={p}
+      sellers={jp.sellers}
+      jobOpen={open}
+      unlinked={unlinked}
+      busy={busy}
+      onOrder={() => {
+        void jp.reloadSellers();
+        setMode({ kind: "partOrder", part: p });
+      }}
+      onArrived={() => void partStep(p, "arrived")}
+      onNotNeeded={() => void partStep(p, "not_needed")}
+    />
+  );
 
   return (
     <Screen
@@ -252,8 +323,8 @@ export default function JobCard() {
         <CardHeader title={t("job.lines")} action={open ? { label: t("job.addShort"), onPress: () => setMode({ kind: "line", line: null }) } : undefined} />
         {lines.length === 0 ? <Note>{t("job.noLines")}</Note> : null}
         {lines.map((l) => (
+          <Fragment key={l.id}>
           <LineRow
-            key={l.id}
             title={l.description}
             subtitle={[
               t(`job.kinds.${l.kind}`),
@@ -265,7 +336,17 @@ export default function JobCard() {
             amount={formatNpr(l.line_total_paisa, lang)}
             onPress={open && !l.pending ? () => setMode({ kind: "line", line: l }) : undefined}
           />
+          {!waiting && jp.byLine.get(l.id) ? partStatus(jp.byLine.get(l.id)!) : null}
+          </Fragment>
         ))}
+        {waiting
+          ? null
+          : jp.unlinked.map((p) => (
+              <Fragment key={p.id}>
+                <LineRow title={p.name} amount="" />
+                {partStatus(p, true)}
+              </Fragment>
+            ))}
         {job.discount_paisa > 0 ? (
           <>
             <Row label={t("job.subtotal")} value={formatNpr(job.subtotal_paisa, lang)} />
@@ -274,16 +355,22 @@ export default function JobCard() {
         ) : null}
         <Row label={t("job.total")} value={formatNpr(job.total_paisa, lang)} strong />
         {open && job.subtotal_paisa > 0 && !waiting ? <Button variant="link" title={t("job.discount")} onPress={() => setMode({ kind: "discount" })} /> : null}
+        {open && !waiting ? (
+          <PartsFooter
+            job={job}
+            parts={jp.parts}
+            lineOf={(p) => lines.find((l) => l.id === p.line_id)}
+            garageName={garage.orgName}
+            onAsked={(partIds) => {
+              void jp.reloadSellers();
+              setMode({ kind: "partAsked", partIds });
+            }}
+          />
+        ) : null}
       </Card>
 
       {waiting ? null : (
         <>
-      <JobParts
-        job={job}
-        garageName={garage.orgName}
-        onSetWaiting={canMoveJob(job.status, "waiting_parts", role) ? () => void moveNow("waiting_parts") : undefined}
-        onAddLine={(preset) => setMode({ kind: "line", line: null, preset })}
-      />
       <JobPayments job={job} role={role} onChanged={() => void reload()} />
       <JobDocuments job={job} hasLines={lines.length > 0} canCancel={isBoss} refreshKey={docsKey} />
 
@@ -358,18 +445,22 @@ const STEPS = ["received", "working", "ready", "delivered"] as const;
 const STAGE: Record<JobStatus, number> = { received: 0, working: 1, waiting_parts: 1, ready: 2, delivered: 3, cancelled: -1 };
 
 /** Add or edit one line. Typing shows this garage's past items with their last price. */
-function LineForm({ job, line, preset, position, onDone }: { job: Job; line: JobLine | null; preset?: PartLinePreset; position: number; onDone: () => void }) {
+function LineForm({ job, line, part, position, onDone }: { job: Job; line: JobLine | null; part?: JobPart; position: number; onDone: () => void }) {
   const { t, i18n } = useTranslation();
   const lang = uiLang(i18n.language);
   const [kind, setKind] = useState<LineKind>(line?.kind ?? "part");
-  const [description, setDescription] = useState(line?.description ?? preset?.description ?? "");
-  const [qty, setQty] = useState(line ? String(line.qty) : preset ? String(preset.qty) : "1");
+  const [description, setDescription] = useState(line?.description ?? "");
+  const [qty, setQty] = useState(line ? String(line.qty) : "1");
   const [price, setPrice] = useState(line ? String(line.unit_price_paisa / 100) : "");
-  const [source, setSource] = useState<PartSource | undefined>(line?.part_source ?? preset?.source);
-  const [seller, setSeller] = useState(line?.seller_name ?? preset?.seller ?? "");
+  const [source, setSource] = useState<PartSource | undefined>(line?.part_source ?? undefined);
+  const [seller, setSeller] = useState(line?.seller_name ?? "");
   const [brand, setBrand] = useState(line?.part_brand ?? "");
-  const [partNo, setPartNo] = useState(line?.part_number ?? preset?.partNumber ?? "");
-  const [more, setMore] = useState(!!(line?.part_brand || line?.part_number || preset?.partNumber));
+  const [partNo, setPartNo] = useState(line?.part_number ?? "");
+  const [more, setMore] = useState(!!(line?.part_brand || line?.part_number));
+  // "Need to get": only while the part is not yet ordered (after that its buttons are under the line).
+  const partBefore = !part || part.status === "to_get" || part.status === "asked" || part.status === "not_needed";
+  const hadNeed = !!part && part.status !== "not_needed";
+  const [needGet, setNeedGet] = useState(hadNeed);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -401,8 +492,22 @@ function LineForm({ job, line, preset, position, onDone }: { job: Job; line: Job
     }
     setBusy(true);
     try {
+      let lineId = line?.id;
+      let sent = true;
       if (line) await updateLine(line.id, parsed.data);
-      else await addLineAnywhere(job.id, parsed.data, position);
+      else ({ id: lineId, sent } = await addLineAnywhere(job.id, parsed.data, position));
+      if (kind === "part" && partBefore && needGet !== hadNeed && lineId) {
+        try {
+          if (needGet && !part && !sent) Alert.alert(t("parts.online"));
+          else if (needGet && !part) {
+            const name = parsed.data.description.slice(0, 80);
+            await addPart(job.org_id, job.id, lineId, { name, qty: Math.min(parsed.data.qty, PART_QTY_MAX), partNumber: parsed.data.partNumber, note: undefined });
+          } else if (part) await updatePart(part.id, { status: needGet ? "to_get" : "not_needed" });
+        } catch (e) {
+          // The line is saved; only the "need to get" mark failed.
+          Alert.alert(t(errorKey(e)));
+        }
+      }
       onDone();
     } catch (e) {
       setError(t(errorKey(e)));
@@ -453,6 +558,7 @@ function LineForm({ job, line, preset, position, onDone }: { job: Job; line: Job
           ) : (
             <Button variant="link" title={t("job.moreDetails")} onPress={() => setMore(true)} />
           )}
+          {partBefore ? <Check label={t("parts.needGet")} value={needGet} onChange={setNeedGet} /> : null}
         </>
       ) : null}
       {error ? <Note tone="danger">{error}</Note> : null}
