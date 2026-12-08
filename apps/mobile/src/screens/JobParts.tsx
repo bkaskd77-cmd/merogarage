@@ -12,6 +12,7 @@ import {
   type AskTemplates,
   type JobStatus,
   type PartQuality,
+  type PartSource,
   type VehicleAttributes,
 } from "@garage/core";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -53,12 +54,16 @@ export function useJobParts(jobId: string | undefined, orgId: string | undefined
   }, [reload, jobStatus]);
 
   const byLine = useMemo(() => new Map(parts.filter((p) => p.line_id && p.status !== "not_needed").map((p) => [p.line_id!, p])), [parts]);
-  /** Parts without a line that are still coming (their line was deleted after ordering, or they are older). */
-  const unlinked = useMemo(() => parts.filter((p) => !p.line_id && isOpenPart(p.status)), [parts]);
+  /** Parts without a line: still coming (their line was deleted after ordering, or they are older), or arrived and
+   *  not yet on the bill. They stay visible until billed or "not needed", so the garage never loses the money. */
+  const unlinked = useMemo(() => parts.filter((p) => !p.line_id && (isOpenPart(p.status) || p.status === "arrived")), [parts]);
   return { parts, sellers, byLine, unlinked, reload, reloadSellers };
 }
 
 export const sellerName = (sellers: PartSeller[], id: string | null) => (id ? sellers.find((s) => s.id === id)?.name : undefined);
+
+/** What the seller promised, as the line's part source. */
+export const QUALITY_SOURCE: Record<PartQuality, PartSource> = { genuine: "genuine_dealer", local: "local_seller", used: "used" };
 
 /** Under a part line: where getting it stands, and the next step as buttons. */
 export function PartStatus({
@@ -70,6 +75,7 @@ export function PartStatus({
   onOrder,
   onArrived,
   onNotNeeded,
+  onBill,
 }: {
   part: JobPart;
   sellers: PartSeller[];
@@ -79,6 +85,7 @@ export function PartStatus({
   onOrder: () => void;
   onArrived: () => void;
   onNotNeeded: () => void;
+  onBill: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const lang = uiLang(i18n.language);
@@ -105,6 +112,7 @@ export function PartStatus({
   if (part.status === "ordered") buttons.push({ label: t("parts.arrived"), onPress: onArrived });
   if (part.status === "ordered" && jobOpen && !unlinked) buttons.push({ label: t("common.edit"), onPress: onOrder });
   else if (isOpenPart(part.status) && (unlinked || !jobOpen)) buttons.push({ label: t("parts.notNeeded"), onPress: onNotNeeded });
+  if (part.status === "arrived" && unlinked && jobOpen) buttons.push({ label: t("parts.billYes"), onPress: onBill });
 
   return (
     <View style={s.wrap}>
@@ -300,12 +308,15 @@ export function PartOrderForm({
   part,
   name,
   sellers,
+  approved,
   onDone,
   onSaved,
 }: {
   orgId: string;
   part: JobPart;
   name: string;
+  /** The customer approved the current estimate (on the link, or in person). */
+  approved: boolean;
   sellers: PartSeller[];
   onDone: () => void;
   onSaved: (firstOrder: boolean) => void;
@@ -340,6 +351,7 @@ export function PartOrderForm({
 
   return (
     <Screen title={t("parts.orderTitle", { name })} onBack={onDone}>
+      {approved ? null : <Note tone="warn">{t("parts.notApproved")}</Note>}
       <Choices
         label={t("parts.expectedWhen")}
         options={[...EXPECTED_PICKS.map((d) => ({ value: `p${d}` as ExpectedPick, label: t(`parts.picks.p${d}`) })), { value: "other" as ExpectedPick, label: t("parts.picks.other") }]}

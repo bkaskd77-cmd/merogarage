@@ -1,11 +1,12 @@
 -- Parts on work lines (migration 030): a part to get belongs to its line on the same job, a line can carry one
--- part, the link never moves, deleting a line drops parts not yet ordered, and the parts list shows the line's name.
+-- part, the link is set once and never moves (migration 031), deleting a line drops parts not yet ordered, and the
+-- parts list shows the line's name.
 -- Everything is rolled back at the end, so it leaves no data behind.
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(12);
+select plan(15);
 
 create schema t;
 grant usage on schema t to authenticated;
@@ -60,8 +61,9 @@ select throws_ok($$insert into part_requests (org_id, job_id, name, line_id) val
   'P0002', 'not_found', 'the line must be on the same job');
 select throws_ok($$insert into part_requests (org_id, job_id, name, line_id) values (t.id('orgA'), t.id('j1'), 'Other garage', t.id('lB'))$$,
   'P0002', 'not_found', 'never a line of another garage');
-select throws_ok($$update part_requests set line_id = t.id('l2') where id = t.id('p1')$$,
-  '42501', null, 'the app cannot move a part to another line');
+update part_requests set line_id = t.id('l2') where id = t.id('p1');
+update part_requests set line_id = null where id = t.id('p1');
+select is((select line_id from part_requests where id = t.id('p1')), t.id('l1'), 'a part never moves to another line, and the app cannot unlink it');
 
 -- the parts list shows the line's current name and quantity
 update job_lines set description = 'Clutch plate set', qty = 2 where id = t.id('l1');
@@ -85,9 +87,22 @@ select is((select name from public.list_open_parts(t.id('orgA')) where id = t.id
   'without a line the list shows the part''s own name');
 
 -- older app versions: a part without a line still works
-insert into part_requests (org_id, job_id, name) values (t.id('orgA'), t.id('j1'), 'Spark plug');
+with p as (insert into part_requests (org_id, job_id, name) values (t.id('orgA'), t.id('j1'), 'Spark plug') returning id)
+insert into t.ids select 'p4', id from p;
 select is((select count(*)::int from part_requests where job_id = t.id('j1') and line_id is null and name = 'Spark plug'), 1,
   'a part can still be added without a line');
+
+-- putting a part without a line on the bill: linked once to a new line of the same job
+with l as (insert into job_lines (job_id, org_id, kind, description, qty, unit_price_paisa) values (t.id('j1'), t.id('orgA'), 'part', 'Spark plug', 1, 30000) returning id)
+insert into t.ids select 'l4', id from l;
+select throws_ok($$update part_requests set line_id = t.id('lB') where id = t.id('p4')$$, 'P0002', 'not_found', 'only a line of the same job');
+update part_requests set status = 'arrived' where id = t.id('p4');
+update part_requests set line_id = t.id('l4') where id = t.id('p4');
+select is((select row(status, line_id)::text from part_requests where id = t.id('p4')), row('arrived', t.id('l4'))::text,
+  'an arrived part without a line is put on the bill by linking it to the new line');
+with p as (insert into part_requests (org_id, job_id, name) values (t.id('orgA'), t.id('j1'), 'Air filter') returning id)
+insert into t.ids select 'p5', id from p;
+select throws_ok($$update part_requests set line_id = t.id('l4') where id = t.id('p5')$$, '23505', null, 'a line still carries one part only');
 
 -- garage B sees none of it
 do $$ begin perform t.login('00000000-0000-0000-0000-0000000000b4'); end $$;

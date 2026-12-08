@@ -62,7 +62,7 @@ import { addPart, updatePart, type JobPart } from "../../lib/parts";
 import { listJobPhotos } from "../../lib/photos";
 import { JobBattery } from "../../screens/JobBattery";
 import { JobDocuments } from "../../screens/JobDocuments";
-import { PartAskedForm, PartOrderForm, PartStatus, PartsFooter, useJobParts } from "../../screens/JobParts";
+import { PartAskedForm, PartOrderForm, PartStatus, PartsFooter, QUALITY_SOURCE, sellerName, useJobParts } from "../../screens/JobParts";
 import { JobPayments } from "../../screens/JobPayments";
 import { JobPhotos } from "../../screens/JobPhotos";
 import { useGarage } from "../../state/session";
@@ -70,7 +70,7 @@ import { Body, Button, Card, CardHeader, Check, Choices, Field, IconButton, Item
 
 type Mode =
   | { kind: "view" }
-  | { kind: "line"; line: JobLine | null }
+  | { kind: "line"; line: JobLine | null; fromPart?: { part: JobPart; seller?: string } }
   | { kind: "details" }
   | { kind: "discount" }
   | { kind: "partOrder"; part: JobPart }
@@ -142,7 +142,7 @@ export default function JobCard() {
       await done();
       await jp.reload();
     };
-    return <LineForm job={job} line={mode.line} part={part} position={lines.length} onDone={lineDone} />;
+    return <LineForm job={job} line={mode.line} part={part} fromPart={mode.fromPart} position={lines.length} onDone={lineDone} />;
   }
   if (mode.kind === "partAsked") {
     const askedDone = async () => {
@@ -173,6 +173,7 @@ export default function JobCard() {
         orgId={job.org_id}
         part={part}
         name={lines.find((l) => l.id === part.line_id)?.description ?? part.name}
+        approved={approvalState(job) === "approved"}
         sellers={jp.sellers}
         onDone={() => setMode({ kind: "view" })}
         onSaved={(first) => void ordered(first)}
@@ -215,8 +216,18 @@ export default function JobCard() {
     ]);
     const missing =
       photos && battery ? deliveryChecks({ fuel, hasAfterPhoto: photos.some((p) => p.kind === "after"), hasBatteryReading: battery.length > 0 }) : [];
-    if (missing.length === 0) return moveNow(to);
-    Alert.alert(t("job.deliverCheckTitle"), missing.map((m) => t(`job.deliverCheck.${m}`)).join("\n"), [
+    // Parts the garage got but would not charge: arrived without a line, or on a line still at Rs 0.
+    const unbilled = jp.parts.filter((p) => !p.line_id && p.status === "arrived").map((p) => p.name);
+    const zeroPrice = lines
+      .filter((l) => l.kind === "part" && l.unit_price_paisa === 0 && l.part_source !== "customer_brought" && jp.byLine.has(l.id))
+      .map((l) => l.description);
+    const notes = [
+      ...missing.map((m) => t(`job.deliverCheck.${m}`)),
+      ...(unbilled.length > 0 ? [t("parts.deliverUnbilled", { names: unbilled.join(", ") })] : []),
+      ...(zeroPrice.length > 0 ? [t("parts.deliverZeroPrice", { names: zeroPrice.join(", ") })] : []),
+    ];
+    if (notes.length === 0) return moveNow(to);
+    Alert.alert(t("job.deliverCheckTitle"), notes.join("\n"), [
       { text: t("job.addFirst"), style: "cancel" },
       { text: t("job.deliverAnyway"), onPress: () => void moveNow(to) },
     ]);
@@ -268,10 +279,25 @@ export default function JobCard() {
   const jobNo = job.number > 0 ? `#${num(job.number)}` : t("job.newNo");
   const headerSub = [jobNo, job.asset ? vehicleLine(job.asset.attributes, t) : "", job.customer?.name ?? ""].filter(Boolean).join(" · ");
   const approvalTone = approval === "approved" ? "ok" : approval === "changed" ? "danger" : "warn";
+  const billPart = (p: JobPart) => setMode({ kind: "line", line: null, fromPart: { part: p, seller: sellerName(jp.sellers, p.seller_id) } });
+  /** When a part arrives, make sure it gets charged: no line yet → add it to the bill; line still at Rs 0 → add the price. */
   const partStep = (p: JobPart, status: "arrived" | "not_needed") =>
     run(async () => {
       await updatePart(p.id, { status });
       await jp.reload();
+      if (status !== "arrived" || !open) return;
+      const line = lines.find((l) => l.id === p.line_id);
+      if (!p.line_id) {
+        Alert.alert(t("parts.billAsk", { name: p.name }), "", [
+          { text: t("parts.skip"), style: "cancel" },
+          { text: t("parts.billYes"), onPress: () => billPart(p) },
+        ]);
+      } else if (line && !line.pending && line.unit_price_paisa === 0 && line.part_source !== "customer_brought") {
+        Alert.alert(t("parts.priceAsk", { name: line.description }), "", [
+          { text: t("parts.skip"), style: "cancel" },
+          { text: t("parts.priceYes"), onPress: () => setMode({ kind: "line", line }) },
+        ]);
+      }
     });
   const partStatus = (p: JobPart, unlinked = false) => (
     <PartStatus
@@ -286,6 +312,7 @@ export default function JobCard() {
       }}
       onArrived={() => void partStep(p, "arrived")}
       onNotNeeded={() => void partStep(p, "not_needed")}
+      onBill={() => billPart(p)}
     />
   );
 
@@ -445,20 +472,36 @@ const STEPS = ["received", "working", "ready", "delivered"] as const;
 const STAGE: Record<JobStatus, number> = { received: 0, working: 1, waiting_parts: 1, ready: 2, delivered: 3, cancelled: -1 };
 
 /** Add or edit one line. Typing shows this garage's past items with their last price. */
-function LineForm({ job, line, part, position, onDone }: { job: Job; line: JobLine | null; part?: JobPart; position: number; onDone: () => void }) {
+function LineForm({
+  job,
+  line,
+  part,
+  fromPart,
+  position,
+  onDone,
+}: {
+  job: Job;
+  line: JobLine | null;
+  /** The part to get linked to this line, if any. */
+  part?: JobPart;
+  /** Putting a part without a line on the bill: the new line starts from it and gets linked to it. */
+  fromPart?: { part: JobPart; seller?: string };
+  position: number;
+  onDone: () => void;
+}) {
   const { t, i18n } = useTranslation();
   const lang = uiLang(i18n.language);
   const [kind, setKind] = useState<LineKind>(line?.kind ?? "part");
-  const [description, setDescription] = useState(line?.description ?? "");
-  const [qty, setQty] = useState(line ? String(line.qty) : "1");
+  const [description, setDescription] = useState(line?.description ?? fromPart?.part.name ?? "");
+  const [qty, setQty] = useState(line ? String(line.qty) : fromPart ? String(fromPart.part.qty) : "1");
   const [price, setPrice] = useState(line ? String(line.unit_price_paisa / 100) : "");
-  const [source, setSource] = useState<PartSource | undefined>(line?.part_source ?? undefined);
-  const [seller, setSeller] = useState(line?.seller_name ?? "");
+  const [source, setSource] = useState<PartSource | undefined>(line?.part_source ?? (fromPart?.part.quality ? QUALITY_SOURCE[fromPart.part.quality] : undefined));
+  const [seller, setSeller] = useState(line?.seller_name ?? fromPart?.seller ?? "");
   const [brand, setBrand] = useState(line?.part_brand ?? "");
-  const [partNo, setPartNo] = useState(line?.part_number ?? "");
-  const [more, setMore] = useState(!!(line?.part_brand || line?.part_number));
+  const [partNo, setPartNo] = useState(line?.part_number ?? fromPart?.part.part_number ?? "");
+  const [more, setMore] = useState(!!(line?.part_brand || line?.part_number || fromPart?.part.part_number));
   // "Need to get": only while the part is not yet ordered (after that its buttons are under the line).
-  const partBefore = !part || part.status === "to_get" || part.status === "asked" || part.status === "not_needed";
+  const partBefore = !fromPart && (!part || part.status === "to_get" || part.status === "asked" || part.status === "not_needed");
   const hadNeed = !!part && part.status !== "not_needed";
   const [needGet, setNeedGet] = useState(hadNeed);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
@@ -507,6 +550,11 @@ function LineForm({ job, line, part, position, onDone }: { job: Job; line: JobLi
           // The line is saved; only the "need to get" mark failed.
           Alert.alert(t(errorKey(e)));
         }
+      }
+      if (!line && fromPart && lineId) {
+        // Link the part to its new line, so it no longer shows as "not on the bill yet".
+        if (!sent) Alert.alert(t("parts.online"));
+        else await updatePart(fromPart.part.id, { line_id: lineId }).catch((e) => Alert.alert(t(errorKey(e))));
       }
       onDone();
     } catch (e) {

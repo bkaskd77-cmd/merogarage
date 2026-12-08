@@ -30,7 +30,9 @@ Pain: parts are the garages' second-biggest pain (score 18, daily). Parts are sl
 **Status per part:** To get → Asked → Ordered → Arrived (or Not needed).
 - **Ordered:** from which seller, **expected date** (BS calendar; quick picks Today / Tomorrow / 3 days / 1 week / other), optional quality the seller promised: genuine / local / used.
 - **Buttons under the line:** To get / Asked → **Ordered** · **Got it**; Ordered → **Arrived** · **Edit** (date, seller, quality). Arrived shows ✓ with the seller.
-- **Line deleted:** a part not yet ordered becomes "not needed"; an ordered part stays (it is coming) and shows under the lines as "not on the bill", with Arrived / Not needed.
+- **Line deleted:** a part not yet ordered becomes "not needed"; an ordered part stays (it is coming) and shows under the lines as "not on the bill yet", with Arrived / Not needed.
+- **Never lose the money (owner, 8 Dec 2026):** when a part arrives without a line, the app asks **"Add it to the bill?"** and opens the line form filled in (name, qty, part number, seller, source); saving links the part to the new line. Until then it stays under the lines with **Add to bill**. When a part arrives on a line still at **Rs 0**, the app asks **"Add the price?"**. At **delivery**, the existing check also lists parts arrived but not billed, and part lines at Rs 0 (never blocks; "customer brought" parts are skipped).
+- **Customer agrees first:** the normal order is ask sellers → put the price on the line → share the estimate → the customer approves on the link (or in person) → order. The order screen shows a reminder while the estimate is not approved (it never blocks: urgent cases and phone approvals happen).
 - When a part is ordered and the job is still "Working", the app offers **"Set job to Waiting parts?"** (one tap, never automatic).
 - Late = expected date passed and not arrived (red on the card, the list and Today).
 

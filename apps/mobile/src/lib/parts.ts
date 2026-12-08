@@ -44,7 +44,8 @@ export async function addPart(orgId: string, jobId: string, lineId: string, p: P
   if (error) throw error;
 }
 
-export type PartPatch = Partial<{ status: PartStatus; expected_on: string | null; seller_id: string | null; quality: PartQuality | null }>;
+/** line_id: only to put a part without a line on the bill (set once; the database refuses moving it). */
+export type PartPatch = Partial<{ status: PartStatus; expected_on: string | null; seller_id: string | null; quality: PartQuality | null; line_id: string }>;
 export async function updatePart(id: string, patch: PartPatch) {
   const { error } = await supabase.from("part_requests").update(patch).eq("id", id);
   if (error) throw error;
