@@ -6,7 +6,7 @@ Pain solved: udharo is the garages' top pain (research score 18). Nepal has no q
 
 ## Owner decisions (6 Dec 2026)
 1. The customer confirms udharo **with one tap on the receipt link** the garage already shares.
-2. When confirming, the customer **picks a pay-by date: 7, 15 or 30 days**.
+2. When confirming, the customer **picks a pay-by date: 7, 15 or 30 days**. Since 9 Dec 2026 the garage owner sets these choices in Settings ("Udharo: time to pay": 1–3 choices of 1–90 days, default 7/15/30; migration 035).
 3. Reports: **one Nepali (BS) month** (default: this month) **or the whole fiscal year** (from Shrawan 1).
 4. Reports are seen by **owner, manager and cashier** (the same people who see money on Today) and can be **shared as a PDF**.
 5. A receipt link **stays open while the job still has udharo, up to 180 days after delivery**, so older udharo can be confirmed too.

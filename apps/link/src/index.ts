@@ -1,4 +1,4 @@
-import { isPayByDays } from "@garage/core";
+import { isUdharoDays } from "@garage/core";
 import { renderDocCheck, renderDocNotFound, renderJobPage, renderNotFound, type Notice, type PublicDocCheck, type PublicJob } from "./render";
 
 /**
@@ -113,7 +113,7 @@ export async function handle(req: Request, env: Env): Promise<Response> {
     if (answer === "confirm") {
       const days = Number(form.get("days"));
       const amount = Number(form.get("amount"));
-      if (TOKEN.test(token) && isPayByDays(days) && Number.isSafeInteger(amount) && amount > 0) {
+      if (TOKEN.test(token) && isUdharoDays(days) && Number.isSafeInteger(amount) && amount > 0) {
         const { data } = await callRpc<string>(env, "confirm_balance", { p_token: token, p_amount_paisa: amount, p_days: days });
         done = (data && CONFIRM_NOTICE[data]) || "error";
       }

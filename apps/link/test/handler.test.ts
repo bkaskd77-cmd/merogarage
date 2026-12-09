@@ -131,9 +131,18 @@ describe("link page worker", () => {
     expect(closed.headers.get("Location")).toContain("done=error");
   });
 
+  it("the garage's own day choice goes to the database, which checks it", async () => {
+    const db = mockDb("confirmed");
+    const body = new URLSearchParams({ answer: "confirm", amount: "35000", days: "10", lang: "en" });
+    const res = await page(`/e/${TOKEN}`, { method: "POST", body });
+    expect(res.headers.get("Location")).toContain("done=confirmed");
+    const [, init] = db.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toEqual({ p_token: TOKEN, p_amount_paisa: 35000, p_days: 10 });
+  });
+
   it("a wrong day count or amount never reaches the database", async () => {
     const db = mockDb("confirmed");
-    for (const form of [{ days: "10", amount: "35000" }, { days: "7", amount: "0" }, { days: "7", amount: "12.5" }, { days: "7", amount: "abc" }, { days: "", amount: "35000" }]) {
+    for (const form of [{ days: "91", amount: "35000" }, { days: "0", amount: "35000" }, { days: "7.5", amount: "35000" }, { days: "7", amount: "0" }, { days: "7", amount: "12.5" }, { days: "7", amount: "abc" }, { days: "", amount: "35000" }]) {
       const res = await page(`/e/${TOKEN}`, { method: "POST", body: new URLSearchParams({ answer: "confirm", ...form }) });
       expect(res.headers.get("Location")).toContain("done=error");
     }

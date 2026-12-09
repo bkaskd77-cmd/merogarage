@@ -183,6 +183,12 @@ describe("udharo confirmation on the receipt", () => {
     expect(html.toLowerCase()).not.toContain("binding");
     expect(html).not.toContain("<script");
   });
+  it("offers the garage's own day choices (at most 3, 1–90 days)", () => {
+    const html = renderJobPage({ ...owing, pay_days: [3, 10, 100] }, "en", null, now);
+    for (const d of [3, 10]) expect(html).toContain(`<button name="days" value="${d}">${d} days</button>`);
+    expect(html).not.toContain('value="100"');
+    expect(html).not.toContain('value="7"');
+  });
   it("works in Nepali", () => {
     const html = renderJobPage(owing, "ne", null, now);
     expect(html).toContain("<strong>रु ३५०</strong>");

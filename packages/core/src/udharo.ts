@@ -11,6 +11,23 @@ export const PAY_BY_DAYS = [7, 15, 30] as const;
 export type PayByDays = (typeof PAY_BY_DAYS)[number];
 export const isPayByDays = (n: number): n is PayByDays => (PAY_BY_DAYS as readonly number[]).includes(n);
 
+/**
+ * Since 9 Dec 2026 the garage owner sets the choices (…_udharo_days_delivered_note.sql): 1 to 3 choices of 1–90 days,
+ * default PAY_BY_DAYS. The database refuses a day count the garage did not offer.
+ */
+export const UDHARO_DAYS_MIN = 1;
+export const UDHARO_DAYS_MAX = 90;
+export const UDHARO_CHOICES_MAX = 3;
+export const isUdharoDays = (n: unknown): n is number =>
+  typeof n === "number" && Number.isInteger(n) && n >= UDHARO_DAYS_MIN && n <= UDHARO_DAYS_MAX;
+
+/** The owner's choices, sorted and without repeats; null if any is out of range or there are none / too many. */
+export function cleanUdharoDays(days: readonly number[]): number[] | null {
+  if (!days.every(isUdharoDays)) return null;
+  const out = [...new Set(days)].sort((a, b) => a - b);
+  return out.length >= 1 && out.length <= UDHARO_CHOICES_MAX ? out : null;
+}
+
 /** New confirmations per job per Nepal day (the link can't be spammed). */
 export const MAX_CONFIRMS_PER_JOB_PER_DAY = 5;
 export const CONFIRM_RESULTS = ["confirmed", "already", "changed", "not_due", "too_many"] as const;

@@ -1,4 +1,4 @@
-import { docNumberLabel, formatBs, formatNpr, formatPlate, isPayByDays, nepalDateBs, payByPassed, toNepaliDigits, type DocKind } from "@garage/core";
+import { docNumberLabel, formatBs, formatNpr, formatPlate, isUdharoDays, nepalDateBs, payByPassed, toNepaliDigits, type DocKind } from "@garage/core";
 import { fill, strings, type Lang } from "./strings";
 
 /**
@@ -164,9 +164,10 @@ export function renderJobPage(data: PublicJob, lang: Lang, notice: Notice, now: 
       ? `<p class="receipt"><strong>${e(fill(s.receiptNo, { n: digits(`R-${j.receipt_no}`) }))}</strong> · ${e(bsDate(j.delivered_at, lang))}</p>`
       : "";
 
-  // Udharo the customer confirms: only on a receipt with a balance, and only when the database offers pay-by choices.
+  // Udharo the customer confirms: only on a receipt with a balance, and only when the database offers pay-by choices
+  // (the garage owner's own choices since 9 Dec 2026; the database refuses any other day count).
   let confirm = "";
-  const payDays = (data.pay_days ?? []).filter(isPayByDays);
+  const payDays = (data.pay_days ?? []).filter(isUdharoDays).slice(0, 3);
   if (isReceipt && balance > 0 && payDays.length) {
     const c = data.confirmation;
     if (c) {

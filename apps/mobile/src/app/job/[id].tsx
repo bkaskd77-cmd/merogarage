@@ -314,6 +314,12 @@ export default function JobCard() {
     }
   };
   const fuel = job.asset?.attributes.fuel;
+  /** History: how it was delivered (the money at that moment; older events have none → plain "Delivered"). */
+  const statusEvent = (e: JobEvent) => {
+    const d = e.status === "delivered" ? e.detail : null;
+    if (!d || !d.total_paisa || d.balance_paisa == null) return t(`job.statuses.${e.status}`);
+    return d.balance_paisa > 0 ? t("job.deliveredUdharo", { amount: formatNpr(d.balance_paisa, lang) }) : t("job.deliveredPaid");
+  };
   const moveNow = (to: JobStatus) => run(() => moveStatus(job, to));
   /** Delivered opens the delivery screen: what is missing (never blocks), then paid now or udharo (owner, 9 Dec 2026). */
   const move = async (to: JobStatus) => {
@@ -550,7 +556,7 @@ export default function JobCard() {
           <Note key={e.id}>
             {`${relTime(e.at, t, lang)} · ${
               e.kind === "status" && e.status
-                ? t(`job.statuses.${e.status}`)
+                ? statusEvent(e)
                 : e.kind === "call_request"
                   ? t("job.callEvent")
                   : t("job.approvedEvent", { method: t(`job.methods.${e.detail?.method === "link" ? "link" : "in_person"}`) })

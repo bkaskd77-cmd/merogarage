@@ -11,6 +11,8 @@ import {
   fiscalYearRange,
   fiscalYearStart,
   isPayByDays,
+  isUdharoDays,
+  cleanUdharoDays,
   MAX_CONFIRMS_PER_JOB_PER_DAY,
   MAX_REPORT_DAYS,
   PAY_BY_DAYS,
@@ -29,6 +31,36 @@ describe("pay-by days", () => {
     expect(isPayByDays(15)).toBe(true);
     expect(isPayByDays(14)).toBe(false);
     expect(isPayByDays(0)).toBe(false);
+  });
+});
+
+describe("the garage's own udharo days (migration 035)", () => {
+  const sql35 = () =>
+    readFileSync(new URL("../../../supabase/migrations/20261209000035_udharo_days_delivered_note.sql", import.meta.url), "utf8");
+
+  it("any whole number of days from 1 to 90", () => {
+    expect(isUdharoDays(1)).toBe(true);
+    expect(isUdharoDays(90)).toBe(true);
+    expect(isUdharoDays(0)).toBe(false);
+    expect(isUdharoDays(91)).toBe(false);
+    expect(isUdharoDays(7.5)).toBe(false);
+    expect(isUdharoDays("7")).toBe(false);
+  });
+
+  it("1 to 3 choices, sorted, without repeats", () => {
+    expect(cleanUdharoDays([30, 7, 7])).toEqual([7, 30]);
+    expect(cleanUdharoDays([10])).toEqual([10]);
+    expect(cleanUdharoDays([])).toBeNull();
+    expect(cleanUdharoDays([1, 2, 3, 4])).toBeNull();
+    expect(cleanUdharoDays([5, 0])).toBeNull();
+  });
+
+  it("matches the database: default 7/15/30, 1–90 days, at most 3", () => {
+    const s = sql35();
+    expect(s).toContain("default '{7,15,30}'");
+    expect(s).toContain("cardinality(udharo_days) between 1 and 3");
+    expect(s).toContain("p_days < 1 or p_days > 90");
+    expect(PAY_BY_DAYS).toEqual([7, 15, 30]);
   });
 });
 

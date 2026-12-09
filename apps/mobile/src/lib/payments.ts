@@ -200,3 +200,20 @@ export async function resolvePaymentClaim(claimId: string, received: boolean, in
 
 export const getPayDetails = (orgId: string): Promise<PayDetails | null> => cached(`org.paydetails:${orgId}`, () => getPayDetailsLive(orgId));
 export const listPaymentClaims = (orgId: string): Promise<PaymentClaim[]> => cached(`claims:${orgId}`, () => listPaymentClaimsLive(orgId));
+
+// ---------------------------------------------------------------- the garage's udharo days (9 Dec 2026)
+
+async function getUdharoDaysLive(orgId: string): Promise<number[]> {
+  const { data, error } = await supabase.from("organizations").select("udharo_days").eq("id", orgId).maybeSingle();
+  if (error) throw error;
+  return ((data?.udharo_days as number[] | null) ?? []).map(Number);
+}
+
+/** The day choices the customer gets on the receipt link ("I will pay within N days"). */
+export const getUdharoDays = (orgId: string): Promise<number[]> => cached(`org.udharodays:${orgId}`, () => getUdharoDaysLive(orgId));
+
+/** Owner only (the database refuses everyone else, checks 1–90 days and at most 3 choices, and audits it). */
+export async function setUdharoDays(orgId: string, days: number[]): Promise<void> {
+  const { error } = await supabase.rpc("set_udharo_days", { p_org: orgId, p_days: days });
+  if (error) throw error;
+}

@@ -128,7 +128,7 @@ async function getJobLinesLive(jobId: string): Promise<JobLine[]> {
   return (data ?? []).map((l) => ({ ...l, qty: Number(l.qty) })) as JobLine[];
 }
 
-export type JobEvent = { id: number; kind: "status" | "approval" | "call_request"; status: JobStatus | null; detail: { method?: string } | null; at: string };
+export type JobEvent = { id: number; kind: "status" | "approval" | "call_request"; status: JobStatus | null; detail: { method?: string; total_paisa?: number; balance_paisa?: number } | null; at: string };
 
 async function getJobEventsLive(jobId: string): Promise<JobEvent[]> {
   const { data, error } = await supabase

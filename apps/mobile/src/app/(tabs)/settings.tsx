@@ -12,6 +12,7 @@ import { lastStartMs } from "../../lib/perf";
 import { getServiceDays, saveServiceDays } from "../../lib/reminders";
 import { BusinessCard } from "../../screens/BusinessCard";
 import { PayDetailsCard } from "../../screens/PayDetailsCard";
+import { UdharoDaysCard } from "../../screens/UdharoDaysCard";
 import { useGarage, useSession } from "../../state/session";
 import { Button, Card, CardHeader, Check, Choices, Heading, LineRow, Note, Pill, Row, Screen } from "../../ui/kit";
 
@@ -120,6 +121,7 @@ export default function Settings() {
       ) : null}
 
       {isOwner && garage ? <PayDetailsCard orgId={garage.orgId} /> : null}
+      {isOwner && garage ? <UdharoDaysCard orgId={garage.orgId} /> : null}
 
       <Card>
         <Heading>{t("sellers.title")}</Heading>
