@@ -511,6 +511,10 @@ export const ne = {
     privacy: "लागत सञ्चालक, म्यानेजर र क्यासियरले मात्र देख्छन्। पैसा सिधै बिक्रेतालाई जान्छ; मेरो ग्यारेजले लेखा मात्र राख्छ।",
     addCost: "लागत राख्नुहोस्",
     costShown: "लागत {{amount}}",
+    loss: "बिलको मूल्य लागतभन्दा कम: {{amount}} घाटा",
+    lossAsk: "बिलमा {{price}}, तर तपाईंले {{cost}} तिर्नुभयो। मूल्य बदल्ने?",
+    costNote: "तपाईंले यो पार्टका लागि {{amount}} तिर्नुभयो (सञ्चालक, म्यानेजर र क्यासियरले मात्र देख्छन्)।",
+    lineSeller: "पसल: {{seller}} (पार्ट्स अर्डरबाट)",
   },
   sellers: {
     title: "पार्ट्स बिक्रेता",
@@ -1155,6 +1159,10 @@ export const en: Shape<typeof ne> = {
     privacy: "Only owner, manager and cashier see costs. Money goes straight to the seller; MeroGarage only keeps the record.",
     addCost: "Add cost",
     costShown: "Cost {{amount}}",
+    loss: "Bill price below cost: you lose {{amount}}",
+    lossAsk: "The bill says {{price}}, but you paid {{cost}}. Change the price?",
+    costNote: "You paid {{amount}} for this part (only owner, manager and cashier see this).",
+    lineSeller: "Shop: {{seller}} (from the part order)",
   },
   sellers: {
     title: "Parts sellers",

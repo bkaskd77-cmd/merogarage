@@ -86,6 +86,7 @@ export function PartStatus({
   onBill,
   cost,
   onCost,
+  loss,
 }: {
   part: JobPart;
   sellers: PartSeller[];
@@ -99,6 +100,8 @@ export function PartStatus({
   /** What was paid for it (owner, manager, cashier): a number, null when not recorded yet, undefined for others. */
   cost?: number | null;
   onCost?: () => void;
+  /** How much the bill price is below the cost (paisa), when it is. */
+  loss?: number;
 }) {
   const { t, i18n } = useTranslation();
   const lang = uiLang(i18n.language);
@@ -134,6 +137,7 @@ export function PartStatus({
       <View style={s.info}>
         <Pill label={label} tone={tone} />
         {detail ? <Text style={s.detail}>{detail}</Text> : null}
+        {loss ? <Text style={s.loss}>{`⚠ ${t("purchase.loss", { amount: formatNpr(loss, lang) })}`}</Text> : null}
       </View>
       {buttons.map((b) => (
         <Pressable
@@ -387,6 +391,7 @@ const s = StyleSheet.create({
   wrap: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: -4, marginBottom: 4 },
   info: { flex: 1, gap: 4, alignItems: "flex-start" },
   detail: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: colors.muted },
+  loss: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 20, color: colors.danger },
   btn: { borderWidth: 1.5, borderColor: colors.primary, borderRadius: radius.button, paddingHorizontal: 12, minHeight: 40, justifyContent: "center" },
   btnText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.primary },
   pressed: { opacity: 0.6 },

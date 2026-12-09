@@ -39,7 +39,8 @@ export function PurchaseForm({
   qty?: number;
   /** "Later" instead of "Cancel" (right after a part arrived). */
   later?: boolean;
-  onDone: (saved: boolean) => void;
+  /** saved: what it cost in total (paisa), to check the bill price against it. */
+  onDone: (saved: boolean, costPaisa?: number) => void;
 }) {
   const { t, i18n } = useTranslation();
   const lang = uiLang(i18n.language);
@@ -78,7 +79,7 @@ export function PurchaseForm({
       await addPurchase(orgId, sid, part?.id ?? null, parsed.data);
       // A part got without an order: remember where it came from (extra; the cost is already saved).
       if (part && !part.seller_id) await updatePart(part.id, { seller_id: sid }).catch(() => undefined);
-      onDone(true);
+      onDone(true, parsed.data.costPaisa);
     } catch (e) {
       setError(t(errorKey(e)));
       setBusy(false);

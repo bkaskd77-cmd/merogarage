@@ -142,7 +142,7 @@ export default function JobCard() {
   };
   const billPart = (p: JobPart) => setMode({ kind: "line", line: null, fromPart: { part: p, seller: sellerName(jp.sellers, p.seller_id) } });
   /** When a part arrives, make sure it gets charged: no line yet → add it to the bill; line still at Rs 0 → add the price. */
-  const billCheck = (p: JobPart) => {
+  const billCheck = (p: JobPart, cost?: number) => {
     if (!isOpenStatus(job.status)) return;
     const line = lines.find((l) => l.id === p.line_id);
     if (!p.line_id) {
@@ -155,6 +155,15 @@ export default function JobCard() {
         { text: t("parts.skip"), style: "cancel" },
         { text: t("parts.priceYes"), onPress: () => setMode({ kind: "line", line }) },
       ]);
+    } else if (line && !line.pending && cost && line.line_total_paisa < cost && line.part_source !== "customer_brought") {
+      Alert.alert(
+        t("purchase.lossAsk", { price: formatNpr(line.line_total_paisa, lang), cost: formatNpr(cost, lang) }),
+        t("purchase.loss", { amount: formatNpr(cost - line.line_total_paisa, lang) }),
+        [
+          { text: t("parts.skip"), style: "cancel" },
+          { text: t("parts.priceYes"), onPress: () => setMode({ kind: "line", line }) },
+        ],
+      );
     }
   };
   if (mode.kind === "line") {
@@ -163,7 +172,19 @@ export default function JobCard() {
       await done();
       await jp.reload();
     };
-    return <LineForm job={job} line={mode.line} part={part} fromPart={mode.fromPart} position={lines.length} onDone={lineDone} />;
+    const linked = part ?? mode.fromPart?.part;
+    return (
+      <LineForm
+        job={job}
+        line={mode.line}
+        part={part}
+        fromPart={mode.fromPart}
+        position={lines.length}
+        cost={linked && costs ? jp.costs[linked.id] : undefined}
+        partSeller={part && (part.status === "ordered" || part.status === "arrived") ? sellerName(jp.sellers, part.seller_id) : undefined}
+        onDone={lineDone}
+      />
+    );
   }
   if (mode.kind === "partAsked") {
     const askedDone = async () => {
@@ -176,7 +197,7 @@ export default function JobCard() {
     const part = mode.part;
     const ordered = async (firstOrder: boolean) => {
       setMode({ kind: "view" });
-      await jp.reload();
+      await Promise.all([jp.reload(), reload()]);
       if (!firstOrder || (job.status !== "received" && job.status !== "working") || !canMoveJob(job.status, "waiting_parts", garage.role)) return;
       Alert.alert(t("parts.setWaiting"), "", [
         { text: t("common.cancel"), style: "cancel" },
@@ -204,10 +225,10 @@ export default function JobCard() {
   if (mode.kind === "partCost") {
     const { part, arrival } = mode;
     const line = lines.find((l) => l.id === part.line_id);
-    const costDone = async () => {
+    const costDone = async (saved: boolean, cost?: number) => {
       setMode({ kind: "view" });
       await jp.reload();
-      if (arrival) billCheck(part);
+      if (arrival || saved) billCheck(part, cost);
     };
     return (
       <PurchaseForm
@@ -218,7 +239,7 @@ export default function JobCard() {
         description={line?.description ?? part.name}
         qty={line?.qty ?? part.qty}
         later={arrival}
-        onDone={() => void costDone()}
+        onDone={(saved, cost) => void costDone(saved, cost)}
       />
     );
   }
@@ -323,6 +344,13 @@ export default function JobCard() {
   const approvalTone = approval === "approved" ? "ok" : approval === "changed" ? "danger" : "warn";
   /** A part arrived: owner, manager and cashier first note what it cost (or "Later"), then the bill check. */
   const costFor = (p: JobPart) => (costs ? (jp.costs[p.id] ?? null) : undefined);
+  /** Bill price below what was paid (only for those who see costs). */
+  const lossFor = (p: JobPart) => {
+    const cost = costs ? jp.costs[p.id] : undefined;
+    const line = lines.find((l) => l.id === p.line_id);
+    if (!cost || !line || line.part_source === "customer_brought" || line.line_total_paisa >= cost) return undefined;
+    return cost - line.line_total_paisa;
+  };
   const partStep = (p: JobPart, status: "arrived" | "not_needed") =>
     run(async () => {
       await updatePart(p.id, { status });
@@ -349,6 +377,7 @@ export default function JobCard() {
       onNotNeeded={() => void partStep(p, "not_needed")}
       onBill={() => billPart(p)}
       cost={costFor(p)}
+      loss={lossFor(p)}
       onCost={() => {
         void jp.reloadSellers();
         setMode({ kind: "partCost", part: p, arrival: false });
@@ -518,6 +547,8 @@ function LineForm({
   part,
   fromPart,
   position,
+  cost,
+  partSeller,
   onDone,
 }: {
   job: Job;
@@ -527,6 +558,10 @@ function LineForm({
   /** Putting a part without a line on the bill: the new line starts from it and gets linked to it. */
   fromPart?: { part: JobPart; seller?: string };
   position: number;
+  /** What the garage paid for this part (owner, manager, cashier only). */
+  cost?: number;
+  /** The seller from the part's order: the line takes it, nobody types it twice. */
+  partSeller?: string;
   onDone: () => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -536,7 +571,7 @@ function LineForm({
   const [qty, setQty] = useState(line ? String(line.qty) : fromPart ? String(fromPart.part.qty) : "1");
   const [price, setPrice] = useState(line ? String(line.unit_price_paisa / 100) : "");
   const [source, setSource] = useState<PartSource | undefined>(line?.part_source ?? (fromPart?.part.quality ? QUALITY_SOURCE[fromPart.part.quality] : undefined));
-  const [seller, setSeller] = useState(line?.seller_name ?? fromPart?.seller ?? "");
+  const [seller, setSeller] = useState(partSeller ?? line?.seller_name ?? fromPart?.seller ?? "");
   const [brand, setBrand] = useState(line?.part_brand ?? "");
   const [partNo, setPartNo] = useState(line?.part_number ?? fromPart?.part.part_number ?? "");
   const [more, setMore] = useState(!!(line?.part_brand || line?.part_number || fromPart?.part.part_number));
@@ -634,10 +669,15 @@ function LineForm({
       ))}
       <Field label={t("job.qty")} value={qty} onChangeText={setQty} keyboardType="decimal-pad" maxLength={7} />
       <Field label={t("job.price")} value={price} onChangeText={setPrice} keyboardType="decimal-pad" maxLength={12} />
+      {kind === "part" && cost ? <CostNote cost={cost} price={price} qty={qty} source={source} lang={lang} /> : null}
       {kind === "part" ? (
         <>
           <Choices label={t("job.partSource")} options={PART_SOURCES.map((p) => ({ value: p, label: t(`job.sources.${p}`) }))} value={source} onChange={setSource} />
-          {sourceHasSeller(source) ? <Field label={t("job.seller")} value={seller} onChangeText={setSeller} maxLength={80} /> : null}
+          {partSeller ? (
+            <Note>{t("purchase.lineSeller", { seller: partSeller })}</Note>
+          ) : sourceHasSeller(source) ? (
+            <Field label={t("job.seller")} value={seller} onChangeText={setSeller} maxLength={80} />
+          ) : null}
           {more ? (
             <>
               <Field label={t("job.brand")} value={brand} onChangeText={setBrand} maxLength={40} />
@@ -653,6 +693,21 @@ function LineForm({
       <Button title={t("common.save")} onPress={save} busy={busy} />
       {line ? <Button variant="link" title={t("job.deleteLine")} onPress={remove} /> : null}
     </Screen>
+  );
+}
+
+/** In the line form, for owner, manager and cashier: what the part cost, and a warning when the bill is below it. */
+function CostNote({ cost, price, qty, source, lang }: { cost: number; price: string; qty: string; source?: PartSource; lang: "ne" | "en" }) {
+  const { t } = useTranslation();
+  const unit = rupeesToPaisa(price);
+  const q = Number(qty.replace(",", "."));
+  const total = unit !== null && Number.isFinite(q) ? Math.round(unit * q) : null;
+  const loss = total !== null && source !== "customer_brought" && total < cost ? cost - total : 0;
+  return (
+    <>
+      <Note>{t("purchase.costNote", { amount: formatNpr(cost, lang) })}</Note>
+      {loss > 0 ? <Note tone="danger">{`⚠ ${t("purchase.loss", { amount: formatNpr(loss, lang) })}`}</Note> : null}
+    </>
   );
 }
 
