@@ -66,6 +66,7 @@ import { JobDocuments } from "../../screens/JobDocuments";
 import { PartAskedForm, PartOrderForm, PartStatus, PartsFooter, QUALITY_SOURCE, sellerName, useJobParts } from "../../screens/JobParts";
 import { DeliverForm } from "../../screens/DeliverForm";
 import { JobPayments } from "../../screens/JobPayments";
+import { PaymentClaimCard } from "../../screens/PaymentClaimCard";
 import { PurchaseForm } from "../../screens/PurchaseForm";
 import { JobPhotos } from "../../screens/JobPhotos";
 import { useGarage } from "../../state/session";
@@ -497,7 +498,8 @@ export default function JobCard() {
 
       {waiting ? null : (
         <>
-      <JobPayments job={job} role={role} onChanged={() => void reload()} />
+      <PaymentClaimCard key={`${job.id}:${job.balance_paisa}`} job={job} role={role} onDone={() => void reload()} />
+      <JobPayments key={`pay:${job.paid_paisa}`} job={job} role={role} onChanged={() => void reload()} />
       <JobDocuments job={job} hasLines={lines.length > 0} canCancel={isBoss} refreshKey={docsKey} />
 
       <Note tone={approvalTone}>

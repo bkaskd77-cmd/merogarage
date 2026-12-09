@@ -4,14 +4,15 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { errorKey } from "../../lib/errors";
-import { uiLang } from "../../lib/format";
+import { plateText, relTime, uiLang } from "../../lib/format";
 import { peek, useOnlineAgain } from "../../lib/net";
 import { markFirstScreen } from "../../lib/perf";
 import { partsSummary } from "../../lib/parts";
+import { listPaymentClaims, type PaymentClaim } from "../../lib/payments";
 import { sellerDuesTotal } from "../../lib/purchases";
 import { getTodaySummary, type TodaySummary } from "../../lib/today";
 import { useGarage } from "../../state/session";
-import { Button, Card, CardHeader, Fab, Note, Row, Screen } from "../../ui/kit";
+import { Button, Card, CardHeader, Fab, LineRow, Note, Row, Screen } from "../../ui/kit";
 import { colors, fonts, radius } from "../../ui/theme";
 
 /** Today tab: money in today (owner/manager/cashier), jobs waiting, udharo, reminders. One server call. */
@@ -23,6 +24,7 @@ export default function Today() {
   const [error, setError] = useState<string | null>(null);
   const [parts, setParts] = useState<{ open: number; late: number } | null>(null);
   const [owe, setOwe] = useState<{ sellers: number; due_paisa: number } | null>(null);
+  const [claims, setClaims] = useState<PaymentClaim[]>([]);
   const num = (n: number) => (lang === "ne" ? toNepaliDigits(String(n)) : String(n));
   const orgId = garage?.orgId;
   const costs = !!garage && canSeeCosts(garage.role);
@@ -46,6 +48,10 @@ export default function Today() {
       // Parts waiting is extra: if it fails (or the database is older), Today still shows.
       partsSummary(orgId)
         .then((p) => live && setParts(p))
+        .catch(() => undefined);
+      // Customers who say they paid by eSewa / Khalti / bank (extra too: an older database has none).
+      listPaymentClaims(orgId)
+        .then((c) => live && setClaims(c))
         .catch(() => undefined);
       if (costs) {
         sellerDuesTotal(orgId)
@@ -104,6 +110,22 @@ export default function Today() {
             <Card>
               <CardHeader title={t("parts.todayCount", { n: num(parts.open) })} action={{ label: t("parts.open"), onPress: () => router.push("/parts") }} />
               {parts.late > 0 ? <Note tone="danger">{t("parts.todayLate", { n: num(parts.late) })}</Note> : null}
+            </Card>
+          ) : null}
+
+          {claims.length > 0 ? (
+            <Card>
+              <CardHeader title={t("claims.todayTitle", { n: num(claims.length) })} />
+              <Note>{t("claims.todayNote")}</Note>
+              {claims.slice(0, 5).map((c) => (
+                <LineRow
+                  key={c.id}
+                  title={`#${num(c.job_number)} · ${plateText(c.plate, lang)}`}
+                  subtitle={`${c.customer_name} · ${t(`claims.methods.${c.method}`)} · ${relTime(c.claimed_at, t, lang)}`}
+                  amount={formatNpr(c.amount_paisa, lang)}
+                  onPress={() => router.push(`/job/${c.job_id}`)}
+                />
+              ))}
             </Card>
           ) : null}
 

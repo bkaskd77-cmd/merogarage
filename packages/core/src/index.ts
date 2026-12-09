@@ -11,6 +11,7 @@ export * from "./plate";
 export * from "./reminders";
 export * from "./money";
 export * from "./payments";
+export * from "./paytopickup";
 export * from "./roles";
 export * from "./schemas";
 export * from "./udharo";

@@ -2,9 +2,9 @@ import { canRecordPayment, formatNpr, PAYMENT_METHODS, paymentSchema, rupeesToPa
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { errorKey } from "../lib/errors";
-import { uiLang } from "../lib/format";
+import { relTime, uiLang } from "../lib/format";
 import { moveStatus } from "../lib/jobs";
-import { getMechanicsTakePayments, recordPayment } from "../lib/payments";
+import { getMechanicsTakePayments, listPaymentClaims, recordPayment, type PaymentClaim } from "../lib/payments";
 import { Button, Card, Choices, Field, Note, Row, Screen } from "../ui/kit";
 
 type DeliverJob = { id: string; org_id: string; status: Parameters<typeof moveStatus>[0]["status"]; total_paisa: number; paid_paisa: number; balance_paisa: number };
@@ -37,6 +37,12 @@ export function DeliverForm({
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [claim, setClaim] = useState<PaymentClaim | null>(null);
+  useEffect(() => {
+    listPaymentClaims(job.org_id)
+      .then((c) => setClaim(c.find((x) => x.job_id === job.id) ?? null))
+      .catch(() => undefined);
+  }, [job.org_id, job.id]);
   useEffect(() => {
     getMechanicsTakePayments(job.org_id)
       .then(setMechanicsAllowed)
@@ -79,6 +85,11 @@ export function DeliverForm({
         {job.paid_paisa > 0 ? <Row label={t("job.paid")} value={formatNpr(job.paid_paisa, lang)} /> : null}
         <Row label={t("deliver.notPaid")} value={formatNpr(job.balance_paisa, lang)} strong />
       </Card>
+      {claim ? (
+        <Note tone="warn">
+          {`${t("claims.said", { amount: formatNpr(claim.amount_paisa, lang), method: t(`claims.methods.${claim.method}`), when: relTime(claim.claimed_at, t, lang) })} ${t("deliver.claimFirst")}`}
+        </Note>
+      ) : null}
       {paying ? (
         <>
           <Field label={t("job.amount")} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" maxLength={12} autoFocus />

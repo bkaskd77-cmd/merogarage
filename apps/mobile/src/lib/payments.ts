@@ -1,4 +1,4 @@
-import type { AgeBucket, BalanceConfirmation, PaymentInput, PaymentMethod } from "@garage/core";
+import type { AgeBucket, BalanceConfirmation, ClaimMethod, PayDetailsInput, PaymentInput, PaymentMethod } from "@garage/core";
 import { supabase } from "./supabase";
 import { cached } from "./net";
 
@@ -129,3 +129,74 @@ export const duesTotal = (orgId: string): Promise<{ customers: number; due_paisa
 export const duesAgeing = (orgId: string): Promise<AgeingRow[]> => cached(`dues.ageing:${orgId}`, () => duesAgeingLive(orgId));
 export const jobConfirmations = (jobId: string): Promise<JobConfirmations> => cached(`job.confirm:${jobId}`, () => jobConfirmationsLive(jobId));
 export const customerDueJobs = (customerId: string): Promise<CustomerDueJob[]> => cached(`customer.dues:${customerId}`, () => customerDueJobsLive(customerId));
+
+// ---------------------------------------------------------------- pay before pickup (9 Dec 2026)
+
+/** The garage's own eSewa / Khalti / bank details (shown to its customers on the link page). */
+export type PayDetails = {
+  esewa_id: string | null;
+  khalti_id: string | null;
+  bank_name: string | null;
+  bank_account_name: string | null;
+  bank_account_number: string | null;
+  note: string | null;
+};
+
+async function getPayDetailsLive(orgId: string): Promise<PayDetails | null> {
+  const { data, error } = await supabase
+    .from("org_pay_details")
+    .select("esewa_id, khalti_id, bank_name, bank_account_name, bank_account_number, note")
+    .eq("org_id", orgId)
+    .maybeSingle();
+  if (error) throw error;
+  return (data as PayDetails | null) ?? null;
+}
+
+/** Owner only (the database refuses everyone else). All empty removes the details. */
+export async function setPayDetails(orgId: string, d: PayDetailsInput) {
+  const { error } = await supabase.rpc("set_pay_details", {
+    p_org: orgId,
+    p_esewa: d.esewa,
+    p_khalti: d.khalti,
+    p_bank_name: d.bankName,
+    p_bank_account_name: d.accountName,
+    p_bank_account_number: d.accountNumber,
+    p_note: d.note,
+  });
+  if (error) throw error;
+}
+
+/** A customer's "I have paid" from the link page: a message, never a payment. */
+export type PaymentClaim = {
+  id: string;
+  job_id: string;
+  job_number: number;
+  plate: string;
+  customer_name: string;
+  amount_paisa: number;
+  method: ClaimMethod;
+  claimed_at: string;
+  balance_paisa: number;
+};
+
+async function listPaymentClaimsLive(orgId: string): Promise<PaymentClaim[]> {
+  const { data, error } = await supabase.rpc("list_payment_claims", { p_org: orgId });
+  if (error) throw error;
+  return (data ?? []) as PaymentClaim[];
+}
+
+/** Received: records the payment (amount and method as the garage checked them); no input = already recorded.
+ *  Not received: nothing is recorded; the customer's link page says so. */
+export async function resolvePaymentClaim(claimId: string, received: boolean, input?: PaymentInput) {
+  const { error } = await supabase.rpc("resolve_payment_claim", {
+    p_claim: claimId,
+    p_received: received,
+    p_amount_paisa: input?.amountPaisa ?? null,
+    p_method: input?.method ?? null,
+    p_note: input?.note ?? null,
+  });
+  if (error) throw error;
+}
+
+export const getPayDetails = (orgId: string): Promise<PayDetails | null> => cached(`org.paydetails:${orgId}`, () => getPayDetailsLive(orgId));
+export const listPaymentClaims = (orgId: string): Promise<PaymentClaim[]> => cached(`claims:${orgId}`, () => listPaymentClaimsLive(orgId));

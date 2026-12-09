@@ -193,8 +193,12 @@ export function renderJobPage(data: PublicJob, lang: Lang, notice: Notice, now: 
   if (payTo) {
     const methods: PayMethod[] = [];
     const rows: string[] = [];
-    if (payTo.esewa) (methods.push("esewa"), rows.push(`<li><span>${e(s.payMethods.esewa)}</span><strong>${e(payTo.esewa)}</strong></li>`));
-    if (payTo.khalti) (methods.push("khalti"), rows.push(`<li><span>${e(s.payMethods.khalti)}</span><strong>${e(payTo.khalti)}</strong></li>`));
+    for (const m of ["esewa", "khalti"] as const) {
+      const id = payTo[m];
+      if (!id) continue;
+      methods.push(m);
+      rows.push(`<li><span>${e(s.payMethods[m])}</span><strong>${e(id)}</strong></li>`);
+    }
     if (payTo.bank_account_number) {
       methods.push("bank");
       const bank = [payTo.bank_name, payTo.bank_account_name].filter(Boolean).map((x) => e(x)).join(" · ");

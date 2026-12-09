@@ -11,6 +11,7 @@ import { getMechanicsTakePayments, setMechanicsTakePayments } from "../../lib/pa
 import { lastStartMs } from "../../lib/perf";
 import { getServiceDays, saveServiceDays } from "../../lib/reminders";
 import { BusinessCard } from "../../screens/BusinessCard";
+import { PayDetailsCard } from "../../screens/PayDetailsCard";
 import { useGarage, useSession } from "../../state/session";
 import { Button, Card, CardHeader, Check, Choices, Heading, LineRow, Note, Pill, Row, Screen } from "../../ui/kit";
 
@@ -117,6 +118,8 @@ export default function Settings() {
           {error ? <Note tone="danger">{error}</Note> : null}
         </Card>
       ) : null}
+
+      {isOwner && garage ? <PayDetailsCard orgId={garage.orgId} /> : null}
 
       <Card>
         <Heading>{t("sellers.title")}</Heading>
