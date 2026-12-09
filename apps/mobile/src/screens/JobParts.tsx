@@ -25,7 +25,7 @@ import { garagePhone, listJobParts, listSellers, recordAsks, saveSeller, updateP
 import { jobPartCosts } from "../lib/purchases";
 import { BsDatePicker } from "../ui/BsDatePicker";
 import { Button, Check, Choices, Field, Note, Pill, Screen, type PillTone } from "../ui/kit";
-import { colors, fonts, radius } from "../ui/theme";
+import { colors, fonts, lh, radius } from "../ui/theme";
 
 /**
  * Parts desk, Part A, inside "Work and parts" (owner, 8 Dec 2026): a part line can be marked "Need to get". Its getting
@@ -390,8 +390,8 @@ export function PartOrderForm({
 const s = StyleSheet.create({
   wrap: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: -4, marginBottom: 4 },
   info: { flex: 1, gap: 4, alignItems: "flex-start" },
-  detail: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: colors.muted },
-  loss: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 20, color: colors.danger },
+  detail: { fontFamily: fonts.regular, fontSize: 14, lineHeight: lh(14), color: colors.muted },
+  loss: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: lh(14), color: colors.danger },
   btn: { borderWidth: 1.5, borderColor: colors.primary, borderRadius: radius.button, paddingHorizontal: 12, minHeight: 40, justifyContent: "center" },
   btnText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.primary },
   pressed: { opacity: 0.6 },

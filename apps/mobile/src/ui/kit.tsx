@@ -1,12 +1,12 @@
 import { router, useCanGoBack } from "expo-router";
-import type { ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
+import { ActivityIndicator, Dimensions, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type HostInstance, type ScrollViewInstance, type TextInputProps } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNet } from "../lib/net";
 import { useQueue } from "../lib/queue";
 import { Icon, type IconName } from "./icons";
-import { colors as theme, fonts, radius } from "./theme";
+import { colors as theme, fonts, lh, radius } from "./theme";
 
 /** Shared building blocks in design direction A "Workshop Green". Screens use only these for the look. */
 
@@ -27,15 +27,75 @@ type ScreenProps = {
   children: ReactNode;
 };
 
+/** Lets a Field tell its Screen that it got the focus, so the Screen can keep it above the keyboard. */
+const ScreenKeyboard = createContext<{ focused: () => void } | null>(null);
+const KEYBOARD_GAP = 16;
+
 export function Screen({ title, subtitle, back, right, fab, onBack, children }: ScreenProps) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const canGoBack = useCanGoBack();
   const canBack = !!onBack || (back ?? canGoBack);
-  // The keyboard must never cover the field being typed in. Android apps are edge-to-edge, so the window no
-  // longer shrinks for the keyboard: the whole screen gets bottom padding instead and the list scrolls to the field.
+
+  // The keyboard must never cover the field being typed in. Android apps are edge-to-edge, so the window does not
+  // shrink for the keyboard. Instead: extra space under the content (so the last field can scroll up), and the
+  // focused field is scrolled to just above the keyboard. Only the Screen that holds the focused field acts
+  // (screens under it stay mounted and must not scroll).
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const areaRef = useRef<HostInstance>(null);
+  const scrollY = useRef(0);
+  const keyboardTop = useRef<number | null>(null);
+  const mine = useRef<HostInstance | null>(null); // the last field focused in this Screen
+  const isMine = () => {
+    const input = TextInput.State.currentlyFocusedInput();
+    return !!input && input === mine.current;
+  };
+  const [keyboardPad, setKeyboardPad] = useState(0);
+
+  const reveal = useCallback(() => {
+    const top = keyboardTop.current;
+    const input = TextInput.State.currentlyFocusedInput();
+    if (top == null || !input || input !== mine.current) return;
+    input.measureInWindow((_x, y, _w, h) => {
+      const hidden = y + h + KEYBOARD_GAP - top;
+      if (hidden > 0) scrollRef.current?.scrollTo({ y: scrollY.current + hidden, animated: true });
+    });
+  }, []);
+
+  useEffect(() => {
+    const show = Keyboard.addListener("keyboardDidShow", (e) => {
+      if (!isMine()) return;
+      // Some Android versions leave the navigation bar out of one of these numbers: take the higher keyboard top.
+      const { screenY, height } = e.endCoordinates;
+      const top = Math.min(screenY, Dimensions.get("screen").height - height);
+      keyboardTop.current = top;
+      areaRef.current?.measureInWindow((_x, y, _w, h) => {
+        setKeyboardPad(Math.max(0, Math.ceil(y + h - top)));
+        setTimeout(reveal, 60); // after the extra space is laid out
+      });
+    });
+    const hide = Keyboard.addListener("keyboardDidHide", () => {
+      keyboardTop.current = null;
+      setKeyboardPad(0);
+    });
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, [reveal]);
+
+  const keyboard = useMemo(
+    () => ({
+      focused: () => {
+        mine.current = TextInput.State.currentlyFocusedInput() ?? null;
+        setTimeout(reveal, 60); // moving to the next field while the keyboard is open
+      },
+    }),
+    [reveal],
+  );
+
   return (
-    <KeyboardAvoidingView behavior="padding" style={s.flex}>
+    <ScreenKeyboard.Provider value={keyboard}>
       <SafeAreaView edges={["top", "left", "right"]} style={s.safe}>
         {title ? (
           <View style={s.bar}>
@@ -50,15 +110,20 @@ export function Screen({ title, subtitle, back, right, fab, onBack, children }: 
           </View>
         ) : null}
         <OfflineBar />
-        <ScrollView
-          contentContainerStyle={[s.container, { paddingBottom: (fab ? 96 : 24) + insets.bottom }]}
-          keyboardShouldPersistTaps="handled"
-        >
-          {children}
-        </ScrollView>
+        <View ref={areaRef} style={s.flex} collapsable={false}>
+          <ScrollView
+            ref={scrollRef}
+            contentContainerStyle={[s.container, { paddingBottom: (fab ? 96 : 24) + insets.bottom + keyboardPad }]}
+            keyboardShouldPersistTaps="handled"
+            onScroll={(e) => (scrollY.current = e.nativeEvent.contentOffset.y)}
+            scrollEventThrottle={32}
+          >
+            {children}
+          </ScrollView>
+        </View>
         {fab}
       </SafeAreaView>
-    </KeyboardAvoidingView>
+    </ScreenKeyboard.Provider>
   );
 }
 
@@ -80,11 +145,20 @@ export function Fab({ label, icon = "plus", onPress }: { label: string; icon?: I
   );
 }
 
-export function Field({ label, error, ...props }: TextInputProps & { label: string; error?: string | null }) {
+export function Field({ label, error, onFocus, ...props }: TextInputProps & { label: string; error?: string | null }) {
+  const keyboard = useContext(ScreenKeyboard);
   return (
     <View style={s.field}>
       <Text style={s.label}>{label}</Text>
-      <TextInput placeholderTextColor={colors.muted} style={[s.input, props.multiline && s.inputMulti, error ? s.inputError : null]} {...props} />
+      <TextInput
+        placeholderTextColor={colors.muted}
+        style={[s.input, props.multiline && s.inputMulti, error ? s.inputError : null]}
+        {...props}
+        onFocus={(e) => {
+          keyboard?.focused();
+          onFocus?.(e);
+        }}
+      />
       {error ? <Text style={s.error}>{error}</Text> : null}
     </View>
   );
@@ -158,7 +232,7 @@ export function Stepper({ steps }: { steps: ReadonlyArray<{ label: string; state
           <View style={[s.stepDot, st.state === "done" && s.stepDone, st.state === "current" && s.stepCurrent]}>
             {st.state === "done" ? <Icon name="check" color={colors.white} size={16} strokeWidth={3} /> : null}
           </View>
-          <Text style={[s.stepLabel, st.state === "done" && s.stepLabelDone, st.state === "current" && s.stepLabelCurrent]} numberOfLines={1}>
+          <Text style={[s.stepLabel, st.state === "done" && s.stepLabelDone, st.state === "current" && s.stepLabelCurrent]} numberOfLines={2}>
             {st.label}
           </Text>
         </View>
@@ -253,7 +327,7 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: Readon
 export function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
     <View style={s.row}>
-      <Text style={[s.rowText, strong && s.rowStrong]}>{label}</Text>
+      <Text style={[s.rowText, s.rowLabel, strong && s.rowStrong]}>{label}</Text>
       <Text style={[s.rowText, strong && s.rowStrong]}>{value}</Text>
     </View>
   );
@@ -381,8 +455,8 @@ const s = StyleSheet.create({
   link: { paddingVertical: 10, alignItems: "center", minHeight: 44, justifyContent: "center" },
   linkText: { fontFamily: fonts.semibold, fontSize: 16, color: theme.primary },
   card: { backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: radius.card, padding: 14, gap: 8 },
-  cardHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 32 },
-  cardTitle: { fontFamily: fonts.bold, fontSize: 17, color: theme.text },
+  cardHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 32, gap: 8 },
+  cardTitle: { flex: 1, fontFamily: fonts.bold, fontSize: 17, color: theme.text },
   cardAction: { minHeight: 44, justifyContent: "center", paddingLeft: 12 },
   lineRow: { flexDirection: "row", alignItems: "flex-start", gap: 12, paddingVertical: 8, borderTopWidth: 1, borderTopColor: theme.line },
   lineTitle: { fontFamily: fonts.regular, fontSize: 16, color: theme.text },
@@ -393,7 +467,7 @@ const s = StyleSheet.create({
   stepDot: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: "#C5D0CA", backgroundColor: theme.card, alignItems: "center", justifyContent: "center" },
   stepDone: { backgroundColor: theme.primary, borderColor: theme.primary },
   stepCurrent: { borderWidth: 4, borderColor: theme.primary },
-  stepLabel: { fontFamily: fonts.regular, fontSize: 13, color: theme.muted },
+  stepLabel: { fontFamily: fonts.regular, fontSize: 13, color: theme.muted, textAlign: "center", lineHeight: lh(13), paddingHorizontal: 2 },
   stepLabelDone: { fontFamily: fonts.semibold, color: theme.primary },
   stepLabelCurrent: { fontFamily: fonts.bold, color: theme.text },
   pill: { alignSelf: "flex-start", borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 2 },
@@ -404,26 +478,27 @@ const s = StyleSheet.create({
   chipText: { fontFamily: fonts.semibold, fontSize: 15, color: theme.text },
   chipTextOn: { color: theme.white },
   tabs: { flexDirection: "row", borderWidth: 1.5, borderColor: theme.primary, borderRadius: radius.button, overflow: "hidden" },
-  tab: { flex: 1, minHeight: 48, alignItems: "center", justifyContent: "center", backgroundColor: theme.card },
+  tab: { flex: 1, minHeight: 48, alignItems: "center", justifyContent: "center", paddingHorizontal: 6, backgroundColor: theme.card },
   tabOn: { backgroundColor: theme.primary },
-  tabText: { fontFamily: fonts.semibold, fontSize: 16, color: theme.primary },
+  tabText: { fontFamily: fonts.semibold, fontSize: 16, color: theme.primary, textAlign: "center" },
   tabTextOn: { color: theme.white },
-  row: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 2 },
+  row: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 12, paddingVertical: 2 },
+  rowLabel: { flex: 1 },
   rowText: { fontFamily: fonts.regular, fontSize: 16, color: theme.text },
   rowStrong: { fontFamily: fonts.bold, fontSize: 19 },
   check: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8, minHeight: 44 },
   box: { width: 28, height: 28, borderRadius: 8, borderWidth: 2, borderColor: theme.border, backgroundColor: theme.card, alignItems: "center", justifyContent: "center" },
   boxOn: { backgroundColor: theme.primary, borderColor: theme.primary },
-  checkText: { flex: 1, fontFamily: fonts.regular, fontSize: 16, color: theme.text, lineHeight: 22 },
+  checkText: { flex: 1, fontFamily: fonts.regular, fontSize: 16, color: theme.text, lineHeight: lh(16) },
   item: { backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: radius.card, padding: 14, gap: 4, minHeight: 56 },
   itemTop: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 8 },
   itemTitle: { flex: 1, fontFamily: fonts.bold, fontSize: 18, color: theme.text },
   itemRight: { fontFamily: fonts.bold, fontSize: 16, color: theme.text },
-  itemSub: { fontFamily: fonts.regular, fontSize: 15, color: theme.muted, lineHeight: 21 },
+  itemSub: { fontFamily: fonts.regular, fontSize: 15, color: theme.muted, lineHeight: lh(15) },
   itemPill: { marginTop: 4 },
   heading: { fontFamily: fonts.bold, fontSize: 17, color: theme.text, marginTop: 8 },
-  note: { fontFamily: fonts.regular, fontSize: 15, color: theme.muted, lineHeight: 22 },
-  body: { fontFamily: fonts.regular, fontSize: 16, color: theme.text, lineHeight: 23 },
+  note: { fontFamily: fonts.regular, fontSize: 15, color: theme.muted, lineHeight: lh(15) },
+  body: { fontFamily: fonts.regular, fontSize: 16, color: theme.text, lineHeight: lh(16) },
   offline: { backgroundColor: theme.warnBg, paddingHorizontal: 16, paddingVertical: 6 },
   offlineText: { fontFamily: fonts.semibold, fontSize: 13, color: theme.warn },
   syncing: { backgroundColor: theme.infoBg, paddingHorizontal: 16, paddingVertical: 6 },
@@ -433,7 +508,7 @@ const s = StyleSheet.create({
   brand: { alignItems: "center", gap: 6, paddingTop: 40, paddingBottom: 12 },
   brandMark: { width: 72, height: 72, borderRadius: 22, backgroundColor: theme.primary, alignItems: "center", justifyContent: "center", marginBottom: 6 },
   brandName: { fontFamily: fonts.bold, fontSize: 30, color: theme.text },
-  brandTagline: { fontFamily: fonts.regular, fontSize: 16, color: theme.muted, textAlign: "center", lineHeight: 22, paddingHorizontal: 12 },
+  brandTagline: { fontFamily: fonts.regular, fontSize: 16, color: theme.muted, textAlign: "center", lineHeight: lh(16), paddingHorizontal: 12 },
   noteBox: { borderRadius: radius.button, paddingHorizontal: 12, paddingVertical: 10 },
-  noteBoxText: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 21 },
+  noteBoxText: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: lh(15) },
 });

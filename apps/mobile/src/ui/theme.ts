@@ -30,6 +30,12 @@ export const fonts = {
   bold: "Mukta_700Bold",
 } as const;
 
+/**
+ * Line height for Mukta text. Mukta's letters need 1.66 × the font size (measured from the font file); with less,
+ * Android cuts the tops and bottoms of Nepali letters (ि ँ on top, ु ू ्र below). Never set a smaller lineHeight.
+ */
+export const lh = (fontSize: number) => Math.ceil(fontSize * 1.66);
+
 export const radius = { card: 14, button: 12, pill: 999 } as const;
 
 /** 4-px spacing grid. */

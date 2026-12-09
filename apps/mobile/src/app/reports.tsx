@@ -21,7 +21,7 @@ import { avgDaysText, type GarageReport, type ReportLabels, type ServiceStat } f
 import { getGarageReport, shareReportPdf } from "../lib/reports";
 import { useGarage } from "../state/session";
 import { Button, Card, CardHeader, colors, LineRow, Note, Row, Screen, Tabs } from "../ui/kit";
-import { fonts, radius } from "../ui/theme";
+import { fonts, lh, radius } from "../ui/theme";
 
 /**
  * Reports (Garage depth, Part C): one BS month (default this month) or a whole fiscal year. Money received,
@@ -251,7 +251,7 @@ const s = StyleSheet.create({
   pressed: { opacity: 0.6 },
   stepText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.primary, textAlign: "center" },
   stepOff: { color: colors.border },
-  big: { fontFamily: fonts.bold, fontSize: 30, color: colors.primary, lineHeight: 38 },
+  big: { fontFamily: fonts.bold, fontSize: 30, color: colors.primary, lineHeight: lh(30) },
   split: { flexDirection: "row", gap: 8 },
   splitItem: { flex: 1, backgroundColor: colors.bg, borderRadius: radius.button, paddingVertical: 8, paddingHorizontal: 10 },
   splitLabel: { fontFamily: fonts.regular, fontSize: 13, color: colors.muted },

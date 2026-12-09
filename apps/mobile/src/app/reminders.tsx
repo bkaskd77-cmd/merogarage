@@ -23,7 +23,7 @@ import { getGarageContact, listReminders, markReminder, REMINDERS_PAGE, reminder
 import { setReminderConsent } from "../lib/vehicles";
 import { useGarage } from "../state/session";
 import { Button, Card, Note, Pill, Screen, type PillTone } from "../ui/kit";
-import { colors, fonts, radius } from "../ui/theme";
+import { colors, fonts, lh, radius } from "../ui/theme";
 
 const GROUPS: ReadonlyArray<{ key: ReminderGroup; tone: PillTone }> = [
   { key: "overdue", tone: "danger" },
@@ -218,7 +218,7 @@ function SmallLink({ label, danger, disabled, onPress }: { label: string; danger
 const s = StyleSheet.create({
   group: { gap: 10, marginTop: 4 },
   plate: { fontFamily: fonts.bold, fontSize: 19, color: colors.text },
-  sub: { fontFamily: fonts.regular, fontSize: 15, color: colors.muted, lineHeight: 21 },
+  sub: { fontFamily: fonts.regular, fontSize: 15, color: colors.muted, lineHeight: lh(15) },
   sendRow: { flexDirection: "row", gap: 10, marginTop: 4 },
   send: { flex: 1, minHeight: 48, borderRadius: radius.button, borderWidth: 1.5, borderColor: colors.primary, alignItems: "center", justifyContent: "center", backgroundColor: colors.card },
   sendPrimary: { backgroundColor: colors.primary },

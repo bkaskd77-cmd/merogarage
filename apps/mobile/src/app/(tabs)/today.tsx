@@ -13,7 +13,7 @@ import { sellerDuesTotal } from "../../lib/purchases";
 import { getTodaySummary, type TodaySummary } from "../../lib/today";
 import { useGarage } from "../../state/session";
 import { Button, Card, CardHeader, Fab, LineRow, Note, Row, Screen } from "../../ui/kit";
-import { colors, fonts, radius } from "../../ui/theme";
+import { colors, fonts, lh, radius } from "../../ui/theme";
 
 /** Today tab: money in today (owner/manager/cashier), jobs waiting, udharo, reminders. One server call. */
 export default function Today() {
@@ -172,7 +172,7 @@ function Split({ label, value }: { label: string; value: string }) {
 }
 
 const s = StyleSheet.create({
-  big: { fontFamily: fonts.bold, fontSize: 30, color: colors.primary, lineHeight: 38 },
+  big: { fontFamily: fonts.bold, fontSize: 30, color: colors.primary, lineHeight: lh(30) },
   split: { flexDirection: "row", gap: 8 },
   splitItem: { flex: 1, backgroundColor: colors.bg, borderRadius: radius.button, paddingVertical: 8, paddingHorizontal: 10 },
   splitLabel: { fontFamily: fonts.regular, fontSize: 13, color: colors.muted },
