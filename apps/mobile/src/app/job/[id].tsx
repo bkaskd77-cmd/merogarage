@@ -57,7 +57,7 @@ import {
   type Suggestion,
 } from "../../lib/jobs";
 import { jobConfirmations, type JobConfirmations } from "../../lib/payments";
-import { addPart, updatePart, type JobPart } from "../../lib/parts";
+import { addPart, listSellers, updatePart, type JobPart, type PartSeller } from "../../lib/parts";
 import { JobBattery } from "../../screens/JobBattery";
 import { JobDocuments } from "../../screens/JobDocuments";
 import { PartAskedForm, PartOrderForm, PartStatus, PartsFooter, QUALITY_SOURCE, sellerName, useJobParts } from "../../screens/JobParts";
@@ -613,8 +613,25 @@ function LineForm({
   const hadNeed = !!part && part.status !== "not_needed";
   const [needGet, setNeedGet] = useState(hadNeed);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+  // The garage's seller book: shops typed here are suggested from it, and a new shop joins it when the line is saved.
+  const [book, setBook] = useState<PartSeller[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (kind !== "part" || partSeller) return;
+    let live = true;
+    listSellers(job.org_id)
+      .then((b) => live && setBook(b))
+      .catch(() => live && setBook([]));
+    return () => {
+      live = false;
+    };
+  }, [kind, partSeller, job.org_id]);
+  const typedSeller = seller.trim().toLowerCase();
+  const sellerMatches = typedSeller
+    ? book.filter((b) => b.name.toLowerCase().includes(typedSeller) && b.name.toLowerCase() !== typedSeller).slice(0, 4)
+    : [];
 
   useEffect(() => {
     if (line) return; // no suggestions while editing an existing line
@@ -709,7 +726,13 @@ function LineForm({
           {partSeller ? (
             <Note>{t("purchase.lineSeller", { seller: partSeller })}</Note>
           ) : sourceHasSeller(source) ? (
-            <Field label={t("job.seller")} value={seller} onChangeText={setSeller} maxLength={80} />
+            <>
+              <Field label={t("job.seller")} value={seller} onChangeText={setSeller} maxLength={80} />
+              {sellerMatches.map((b) => (
+                <Item key={b.id} title={b.name} subtitle={b.phone ? nationalPhone(b.phone) : undefined} onPress={() => setSeller(b.name)} />
+              ))}
+              <Note>{t("job.sellerBookNote")}</Note>
+            </>
           ) : null}
           {more ? (
             <>
