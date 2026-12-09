@@ -4,7 +4,6 @@ import {
   canSeeCosts,
   COMPLAINT_CHIPS,
   confirmationCovers,
-  deliveryChecks,
   formatNpr,
   hasDriveBattery,
   isOpenStatus,
@@ -25,8 +24,7 @@ import {
 import { useLocalSearchParams } from "expo-router";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, Alert, Linking, Share } from "react-native";
-import { listJobBattery } from "../../lib/battery";
+import { ActivityIndicator, Alert, BackHandler, Linking, Share } from "react-native";
 import { issueEstimate } from "../../lib/documents";
 import { estimateLink, linkPageReady } from "../../lib/config";
 import { errorKey } from "../../lib/errors";
@@ -60,7 +58,6 @@ import {
 } from "../../lib/jobs";
 import { jobConfirmations, type JobConfirmations } from "../../lib/payments";
 import { addPart, updatePart, type JobPart } from "../../lib/parts";
-import { listJobPhotos } from "../../lib/photos";
 import { JobBattery } from "../../screens/JobBattery";
 import { JobDocuments } from "../../screens/JobDocuments";
 import { PartAskedForm, PartOrderForm, PartStatus, PartsFooter, QUALITY_SOURCE, sellerName, useJobParts } from "../../screens/JobParts";
@@ -74,7 +71,7 @@ import { Body, Button, Card, CardHeader, Check, Choices, Field, IconButton, Item
 
 type Mode =
   | { kind: "view" }
-  | { kind: "line"; line: JobLine | null; fromPart?: { part: JobPart; seller?: string } }
+  | { kind: "line"; line: JobLine | null; fromPart?: { part: JobPart; seller?: string }; back?: "deliver" }
   | { kind: "details" }
   | { kind: "discount" }
   | { kind: "partOrder"; part: JobPart }
@@ -129,6 +126,15 @@ export default function JobCard() {
   useEffect(() => {
     void reload();
   }, [reload, queue.version, online]);
+  // The phone's back button closes a form and returns to the job (or to the delivery screen it came from).
+  useEffect(() => {
+    if (mode.kind === "view" || mode.kind === "deliver") return; // the delivery screen handles it itself
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      setMode(mode.kind === "line" && mode.back === "deliver" ? { kind: "deliver" } : { kind: "view" });
+      return true;
+    });
+    return () => sub.remove();
+  }, [mode]);
   useEffect(() => {
     if (!offerReceipt || job?.status !== "delivered" || job.receipt_no == null) return;
     setOfferReceipt(false);
@@ -182,9 +188,11 @@ export default function JobCard() {
   };
   if (mode.kind === "line") {
     const part = mode.line ? jp.parts.find((p) => p.line_id === mode.line!.id) : undefined;
+    const back = mode.back;
     const lineDone = async () => {
       await done();
       await jp.reload();
+      if (back === "deliver") setMode({ kind: "deliver" });
     };
     const linked = part ?? mode.fromPart?.part;
     return (
@@ -263,11 +271,20 @@ export default function JobCard() {
         job={job}
         role={garage.role}
         title={t("deliver.title", { plate: job.asset ? plateText(job.asset.identifier_key, lang) : `#${job.number}` })}
+        fuel={job.asset?.attributes.fuel}
+        lines={lines}
+        parts={jp.parts}
         onCancel={() => setMode({ kind: "view" })}
         onDelivered={(onUdharo) => {
           if (onUdharo) setOfferReceipt(true);
           void done();
         }}
+        onBillPart={(p) => setMode({ kind: "line", line: null, fromPart: { part: p, seller: sellerName(jp.sellers, p.seller_id) }, back: "deliver" })}
+        onPrice={(id) => {
+          const line = lines.find((l) => l.id === id);
+          if (line) setMode({ kind: "line", line, back: "deliver" });
+        }}
+        onBattery={() => setMode({ kind: "view" })}
       />
     );
   }
@@ -298,32 +315,10 @@ export default function JobCard() {
   };
   const fuel = job.asset?.attributes.fuel;
   const moveNow = (to: JobStatus) => run(() => moveStatus(job, to));
-  /** Delivery asks once for what is missing (after photo, EV battery health). It never blocks. */
+  /** Delivered opens the delivery screen: what is missing (never blocks), then paid now or udharo (owner, 9 Dec 2026). */
   const move = async (to: JobStatus) => {
     if (to !== "delivered") return moveNow(to);
-    const [photos, battery] = await Promise.all([
-      listJobPhotos(job.id).catch(() => null),
-      hasDriveBattery(fuel) ? listJobBattery(job.id).catch(() => null) : Promise.resolve([]),
-    ]);
-    const missing =
-      photos && battery ? deliveryChecks({ fuel, hasAfterPhoto: photos.some((p) => p.kind === "after"), hasBatteryReading: battery.length > 0 }) : [];
-    // Parts the garage got but would not charge: arrived without a line, or on a line still at Rs 0.
-    const unbilled = jp.parts.filter((p) => !p.line_id && p.status === "arrived").map((p) => p.name);
-    const zeroPrice = lines
-      .filter((l) => l.kind === "part" && l.unit_price_paisa === 0 && l.part_source !== "customer_brought" && jp.byLine.has(l.id))
-      .map((l) => l.description);
-    const notes = [
-      ...missing.map((m) => t(`job.deliverCheck.${m}`)),
-      ...(unbilled.length > 0 ? [t("parts.deliverUnbilled", { names: unbilled.join(", ") })] : []),
-      ...(zeroPrice.length > 0 ? [t("parts.deliverZeroPrice", { names: zeroPrice.join(", ") })] : []),
-    ];
-    // Money still open: pay now, or deliver on udharo on purpose (owner, 9 Dec 2026).
-    const deliver = () => (job.balance_paisa > 0 ? setMode({ kind: "deliver" }) : void moveNow(to));
-    if (notes.length === 0) return deliver();
-    Alert.alert(t("job.deliverCheckTitle"), notes.join("\n"), [
-      { text: t("job.addFirst"), style: "cancel" },
-      { text: t("job.deliverAnyway"), onPress: deliver },
-    ]);
+    setMode({ kind: "deliver" });
   };
   const waiting = !!job.pending && job.number === 0; // made offline, not on the server yet
   const isReceipt = job.status === "delivered" && job.receipt_no != null;

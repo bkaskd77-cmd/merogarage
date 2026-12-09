@@ -75,7 +75,12 @@ function uuidv4(): string {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
-export async function uploadJobPhoto(job: { id: string; org_id: string; status: JobStatus }, img: { uri: string; width: number; height: number }) {
+/** kind: from the delivery screen a photo is always "after", whatever the status still says. */
+export async function uploadJobPhoto(
+  job: { id: string; org_id: string; status: JobStatus },
+  img: { uri: string; width: number; height: number },
+  kind: PhotoKind = defaultPhotoKind(job.status),
+) {
   const small = await shrink(img);
   const path = photoPath(job.org_id, job.id, uuidv4());
   const up = await supabase.storage.from(BUCKET).upload(path, small.data, { contentType: "image/jpeg", upsert: false });
@@ -84,7 +89,7 @@ export async function uploadJobPhoto(job: { id: string; org_id: string; status: 
     job_id: job.id,
     org_id: job.org_id,
     storage_path: path,
-    kind: defaultPhotoKind(job.status),
+    kind,
     width: small.width,
     height: small.height,
     bytes: small.data.byteLength,
