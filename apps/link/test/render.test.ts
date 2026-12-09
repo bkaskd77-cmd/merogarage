@@ -227,3 +227,43 @@ describe("parts expected date", () => {
     expect(renderJobPage(job({ status: "waiting_parts" }), "en", null, now)).not.toContain("Parts expected by:");
   });
 });
+
+describe("pay before pickup", () => {
+  const payTo = { esewa: "9801234567", bank_name: "NIC Asia", bank_account_name: "Ganesh Auto", bank_account_number: "0123 4567 8901", note: "Write the plate number" };
+  const ready = job({ status: "ready", paid_paisa: 0, balance_paisa: 100000 }, { pay_to: payTo, claim: null });
+  it("shows the garage's own details and one button per method it set", () => {
+    const html = renderJobPage(ready, "en", null, now);
+    expect(html).toContain("Pay the garage directly");
+    expect(html).toContain("<strong>9801234567</strong>");
+    expect(html).toContain("NIC Asia · Ganesh Auto");
+    expect(html).toContain("Write the plate number");
+    expect(html).toContain("MeroGarage never receives it");
+    expect(html).toContain('<input type="hidden" name="answer" value="paid"><input type="hidden" name="amount" value="100000">');
+    expect(html).toContain('<button name="method" value="esewa">I paid by eSewa</button>');
+    expect(html).toContain('<button name="method" value="bank">I paid by bank transfer</button>');
+    expect(html).not.toContain('value="khalti"');
+    expect(html).toContain("Balance");
+  });
+  it("escapes what the garage typed", () => {
+    const html = renderJobPage({ ...ready, pay_to: { esewa: "<img src=x>", note: "<script>x</script>" } }, "en", null, now);
+    expect(html).not.toContain("<img src=x>");
+    expect(html).not.toContain("<script>x");
+  });
+  it("a pending claim replaces the buttons; a claim not found shows them again with a warning", () => {
+    const claim = { amount_paisa: 100000, method: "esewa" as const, status: "pending" as const, claimed_at: "2026-11-29T06:30:00Z" };
+    const pending = renderJobPage({ ...ready, claim }, "en", null, now);
+    expect(pending).toContain("You told the garage you paid Rs 1,000 by eSewa");
+    expect(pending).not.toContain('name="method"');
+    const notFound = renderJobPage({ ...ready, claim: { ...claim, status: "not_received" } }, "ne", null, now);
+    expect(notFound).toContain("भेटेन");
+    expect(notFound).toContain('name="method"');
+  });
+  it("nothing while the job is open, when nothing is owed, or with an older database", () => {
+    expect(renderJobPage({ ...ready, job: { ...ready.job, status: "working" } }, "en", null, now)).not.toContain("Pay the garage directly");
+    expect(renderJobPage({ ...ready, job: { ...ready.job, paid_paisa: 100000, balance_paisa: 0 } }, "en", null, now)).not.toContain("Pay the garage directly");
+    expect(renderJobPage({ ...ready, pay_to: undefined }, "en", null, now)).not.toContain("Pay the garage directly");
+  });
+  it("thanks the customer after the claim", () => {
+    expect(renderJobPage(ready, "en", "claimed", now)).toContain("The garage has been told");
+  });
+});

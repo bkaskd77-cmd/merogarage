@@ -93,6 +93,32 @@ describe("link page worker", () => {
     expect(JSON.parse(String(init.body))).toEqual({ p_token: TOKEN, p_amount_paisa: 35000, p_days: 15 });
   });
 
+  it("I have paid: tells the garage through claim_payment, never more", async () => {
+    const db = mockDb("claimed");
+    const res = await page(`/e/${TOKEN}`, { method: "POST", body: new URLSearchParams({ answer: "paid", method: "esewa", amount: "35000", lang: "en" }) });
+    expect(res.status).toBe(303);
+    expect(res.headers.get("Location")).toBe(`https://link.example.test/e/${TOKEN}?lang=en&done=claimed`);
+    const [url, init] = db.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://db.example.test/rest/v1/rpc/claim_payment");
+    expect(JSON.parse(String(init.body))).toEqual({ p_token: TOKEN, p_amount_paisa: 35000, p_method: "esewa" });
+  });
+  it("a bad method or amount never reaches the database", async () => {
+    const db = mockDb("claimed");
+    const forms: Array<Record<string, string>> = [{ method: "cash", amount: "35000" }, { method: "esewa", amount: "-1" }, { method: "esewa", amount: "1.5" }, { amount: "35000" }];
+    for (const form of forms) {
+      const res = await page(`/e/${TOKEN}`, { method: "POST", body: new URLSearchParams({ answer: "paid", ...form }) });
+      expect(res.headers.get("Location")).toContain("done=error");
+    }
+    expect(db).not.toHaveBeenCalled();
+  });
+  it("each database answer to a claim gets its own notice", async () => {
+    const cases: Array<[string, string]> = [["already", "claimed"], ["amount", "amount"], ["too_many", "busy"], ["not_due", "nothing_due"], ["weird", "error"]];
+    for (const [reply, notice] of cases) {
+      mockDb(reply);
+      const res = await page(`/e/${TOKEN}`, { method: "POST", body: new URLSearchParams({ answer: "paid", method: "bank", amount: "35000" }) });
+      expect(res.headers.get("Location")).toContain(`done=${notice}`);
+    }
+  });
   it("each database answer to a confirmation gets its own notice", async () => {
     const cases: Array<[string, string]> = [["already", "confirmed"], ["changed", "amount"], ["too_many", "busy"], ["not_due", "nothing_due"], ["weird", "error"]];
     for (const [reply, notice] of cases) {

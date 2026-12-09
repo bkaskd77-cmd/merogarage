@@ -37,10 +37,24 @@ export type PublicJob = {
   /** Parts desk (optional, older databases leave it out): the latest expected date of ordered parts, only while the
    *  job waits for parts. No part names or prices. */
   parts_expected_on?: string | null;
+  /** Pay before pickup (optional, older databases leave it out): the garage's OWN pay details, only while the job is
+   *  ready or delivered with money open, and the customer's latest "I have paid" from the last 30 days. */
+  pay_to?: PayTo | null;
+  claim?: { amount_paisa: number; method: PayMethod; status: "pending" | "received" | "not_received"; claimed_at: string } | null;
   events: Array<{ kind: "status" | "approval" | "call_request"; status: PublicJob["job"]["status"] | null; at: string }>;
 };
 
-export type Notice = "approved" | "call" | "changed" | "confirmed" | "amount" | "busy" | "nothing_due" | "error" | null;
+export type PayMethod = "esewa" | "khalti" | "bank";
+export type PayTo = {
+  esewa?: string;
+  khalti?: string;
+  bank_name?: string;
+  bank_account_name?: string;
+  bank_account_number?: string;
+  note?: string;
+};
+
+export type Notice = "approved" | "call" | "changed" | "confirmed" | "claimed" | "amount" | "busy" | "nothing_due" | "error" | null;
 
 export function escapeHtml(value: unknown): string {
   return String(value ?? "")
@@ -93,6 +107,7 @@ export function renderJobPage(data: PublicJob, lang: Lang, notice: Notice, now: 
     call: s.doneCall,
     changed: s.doneChanged,
     confirmed: s.doneConfirmed,
+    claimed: s.doneClaimed,
     amount: s.doneAmount,
     busy: s.doneBusy,
     nothing_due: s.doneNothingDue,
@@ -134,8 +149,9 @@ export function renderJobPage(data: PublicJob, lang: Lang, notice: Notice, now: 
   const payments = data.payments ?? [];
   const paid = j.paid_paisa ?? 0;
   const balance = j.balance_paisa ?? j.total_paisa - paid;
+  const payTo = data.pay_to && (j.status === "ready" || j.status === "delivered") && balance > 0 ? data.pay_to : null;
   const moneyRows =
-    payments.length || isReceipt
+    payments.length || isReceipt || payTo
       ? `<tr class="sum"><td>${e(s.paid)}</td><td class="r">${money(paid)}</td></tr><tr class="total due"><td>${e(s.balance)}</td><td class="r">${money(Math.max(balance, 0))}</td></tr>`
       : "";
   const paymentList = payments.length
@@ -169,6 +185,35 @@ export function renderJobPage(data: PublicJob, lang: Lang, notice: Notice, now: 
       confirm = `<div class="confirm"><h3>${e(s.confirmTitle)}</h3><p>${ask}</p><p>${e(s.payWithinAsk)}</p><form method="post" class="days"><input type="hidden" name="answer" value="confirm"><input type="hidden" name="amount" value="${e(balance)}"><input type="hidden" name="lang" value="${lang}">${payDays
         .map((d) => `<button name="days" value="${d}">${e(fill(s.days, { n: digits(d) }))}</button>`)
         .join("")}</form><p class="note">${e(s.confirmNote)}</p></div>`;
+    }
+  }
+
+  // Pay before pickup: the garage's own details, and "I have paid" (a message to the garage, never a payment).
+  let pay = "";
+  if (payTo) {
+    const methods: PayMethod[] = [];
+    const rows: string[] = [];
+    if (payTo.esewa) (methods.push("esewa"), rows.push(`<li><span>${e(s.payMethods.esewa)}</span><strong>${e(payTo.esewa)}</strong></li>`));
+    if (payTo.khalti) (methods.push("khalti"), rows.push(`<li><span>${e(s.payMethods.khalti)}</span><strong>${e(payTo.khalti)}</strong></li>`));
+    if (payTo.bank_account_number) {
+      methods.push("bank");
+      const bank = [payTo.bank_name, payTo.bank_account_name].filter(Boolean).map((x) => e(x)).join(" · ");
+      rows.push(`<li><span>${e(s.payMethods.bank)}${bank ? `<br><small>${bank}</small>` : ""}</span><strong>${e(payTo.bank_account_number)}</strong></li>`);
+    }
+    if (methods.length) {
+      const c = data.claim;
+      const claimText = (tpl: string) =>
+        e(fill(tpl, { amount: formatNpr(c!.amount_paisa, lang), method: s.payMethods[c!.method] ?? "", when: relTime(c!.claimed_at, lang, now) }));
+      const pending = c?.status === "pending";
+      pay = `<div class="payto"><h3>${e(s.payTitle)}</h3><p>${fill(e(s.payAsk), { amount: `<strong>${money(balance)}</strong>` })}</p><ul class="acc">${rows.join("")}</ul>${
+        payTo.note ? `<p class="note">${e(payTo.note)}</p>` : ""
+      }<p class="note">${e(s.payDirect)}</p>${
+        pending
+          ? `<p class="box ok">${claimText(s.claimPending)}</p>`
+          : `${c?.status === "not_received" ? `<p class="box warn">${claimText(s.claimNotFound)}</p>` : ""}<p>${e(s.paidAsk)}</p><form method="post"><input type="hidden" name="answer" value="paid"><input type="hidden" name="amount" value="${e(balance)}"><input type="hidden" name="lang" value="${lang}">${methods
+              .map((m) => `<button name="method" value="${m}">${e(fill(s.paidBy, { method: s.payMethods[m] }))}</button>`)
+              .join("")}</form><p class="note">${e(s.claimNote)}</p>`
+      }</div>`;
     }
   }
 
@@ -208,6 +253,7 @@ ${data.customer_first_name ? `<p class="hello">${e(fill(s.hello, { name: data.cu
     ${moneyRows}
   </table>` : ""}
   ${paymentList}
+  ${pay}
   ${confirm}
   ${action}
 </section>
@@ -289,4 +335,4 @@ function page(lang: Lang, title: string, body: string): string {
 }
 
 /** Design direction A "Workshop Green" (same colours as the app). No web font: the phone's own Devanagari font, so nothing extra loads. */
-const CSS = `*{box-sizing:border-box}body{margin:0;font-family:Mukta,"Noto Sans Devanagari",system-ui,sans-serif;color:#17201C;background:#F4F7F5;line-height:1.5}header{background:#fff;border-bottom:1px solid #E1E8E4;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;max-width:100%}header>div{min-width:0}h1{font-size:21px;margin:0;line-height:1.25}header small{color:#55625C;font-size:14px}main{max-width:560px;margin:0 auto;padding:12px 16px 20px}h2{font-size:18px;margin:0 0 8px}h3{font-size:16px;margin:14px 0 4px}section{background:#fff;border:1px solid #E1E8E4;border-radius:14px;padding:14px;margin:12px 0}p{margin:6px 0}.hello{margin:12px 2px 0}.plate{font-size:26px;font-weight:700;margin:0;line-height:1.2}.meta{color:#55625C;font-size:15px}.pill{display:inline-block;border-radius:999px;padding:1px 10px;font-size:13px;font-weight:600;margin-left:4px}.ok{background:#E3F2EA;color:#0B6E4F}.warn{background:#FFF3D6;color:#6B4600}.info{background:#E6F0FA;color:#1F5F99}.brand{background:#0B6E4F;color:#fff}.muted{background:#EEF2F0;color:#3D4A44}.danger{background:#FDECEA;color:#B42318}.steps{display:flex;list-style:none;padding:0;margin:14px 0 8px}.steps li{flex:1;text-align:center;font-size:13px;color:#55625C}.steps span{display:block;width:26px;height:26px;margin:0 auto 4px;border-radius:50%;border:2px solid #C5D0CA;background:#fff}.steps .done{color:#0B6E4F;font-weight:600}.steps .done span{background:#0B6E4F;border-color:#0B6E4F}.steps .done span::after{content:"\\2713";display:block;color:#fff;font-size:14px;line-height:22px}.steps .cur{color:#17201C;font-weight:700}.steps .cur span{border:4px solid #0B6E4F}table{width:100%;border-collapse:collapse}td{padding:8px 0;border-top:1px solid #EEF2F0;vertical-align:top}td small{color:#55625C;font-size:13px}.r{text-align:right;white-space:nowrap;font-weight:600}.sum td{color:#55625C}.total td{font-size:19px;font-weight:700;border-top:2px solid #17201C}.due td{color:#8A3B00;border-top:none;font-size:17px}.receipt{margin:0 0 8px}ul{margin:0;padding:0;list-style:none}.pay li,.tl li{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid #EEF2F0}.tl li{color:#3D4A44}.box{border-radius:12px;padding:10px 12px;font-weight:600;margin:10px 0}form{display:flex;flex-direction:column;gap:10px;margin-top:12px}button,.btn{font:inherit;font-size:17px;font-weight:700;padding:13px;border-radius:12px;border:1.5px solid #0B6E4F;background:#fff;color:#0B6E4F;text-align:center;text-decoration:none;min-height:48px}.btn{font-size:15px;padding:8px 14px;min-height:44px;border-radius:999px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}button.primary{background:#0B6E4F;color:#fff}.confirm{border-top:1px solid #EEF2F0;margin-top:12px}.days{flex-direction:row;margin-top:6px}.days button{flex:1;padding:13px 4px}.note{color:#55625C;font-size:13px}footer{text-align:center;color:#55625C;font-size:14px;padding:16px 0 8px}footer a{color:#0B6E4F;font-weight:600}`;
+const CSS = `*{box-sizing:border-box}body{margin:0;font-family:Mukta,"Noto Sans Devanagari",system-ui,sans-serif;color:#17201C;background:#F4F7F5;line-height:1.5}header{background:#fff;border-bottom:1px solid #E1E8E4;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;max-width:100%}header>div{min-width:0}h1{font-size:21px;margin:0;line-height:1.25}header small{color:#55625C;font-size:14px}main{max-width:560px;margin:0 auto;padding:12px 16px 20px}h2{font-size:18px;margin:0 0 8px}h3{font-size:16px;margin:14px 0 4px}section{background:#fff;border:1px solid #E1E8E4;border-radius:14px;padding:14px;margin:12px 0}p{margin:6px 0}.hello{margin:12px 2px 0}.plate{font-size:26px;font-weight:700;margin:0;line-height:1.2}.meta{color:#55625C;font-size:15px}.pill{display:inline-block;border-radius:999px;padding:1px 10px;font-size:13px;font-weight:600;margin-left:4px}.ok{background:#E3F2EA;color:#0B6E4F}.warn{background:#FFF3D6;color:#6B4600}.info{background:#E6F0FA;color:#1F5F99}.brand{background:#0B6E4F;color:#fff}.muted{background:#EEF2F0;color:#3D4A44}.danger{background:#FDECEA;color:#B42318}.steps{display:flex;list-style:none;padding:0;margin:14px 0 8px}.steps li{flex:1;text-align:center;font-size:13px;color:#55625C}.steps span{display:block;width:26px;height:26px;margin:0 auto 4px;border-radius:50%;border:2px solid #C5D0CA;background:#fff}.steps .done{color:#0B6E4F;font-weight:600}.steps .done span{background:#0B6E4F;border-color:#0B6E4F}.steps .done span::after{content:"\\2713";display:block;color:#fff;font-size:14px;line-height:22px}.steps .cur{color:#17201C;font-weight:700}.steps .cur span{border:4px solid #0B6E4F}table{width:100%;border-collapse:collapse}td{padding:8px 0;border-top:1px solid #EEF2F0;vertical-align:top}td small{color:#55625C;font-size:13px}.r{text-align:right;white-space:nowrap;font-weight:600}.sum td{color:#55625C}.total td{font-size:19px;font-weight:700;border-top:2px solid #17201C}.due td{color:#8A3B00;border-top:none;font-size:17px}.receipt{margin:0 0 8px}ul{margin:0;padding:0;list-style:none}.pay li,.tl li{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid #EEF2F0}.tl li{color:#3D4A44}.box{border-radius:12px;padding:10px 12px;font-weight:600;margin:10px 0}form{display:flex;flex-direction:column;gap:10px;margin-top:12px}button,.btn{font:inherit;font-size:17px;font-weight:700;padding:13px;border-radius:12px;border:1.5px solid #0B6E4F;background:#fff;color:#0B6E4F;text-align:center;text-decoration:none;min-height:48px}.btn{font-size:15px;padding:8px 14px;min-height:44px;border-radius:999px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}button.primary{background:#0B6E4F;color:#fff}.confirm,.payto{border-top:1px solid #EEF2F0;margin-top:12px}.acc li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #EEF2F0}.acc strong{user-select:all;font-size:17px;word-break:break-all;text-align:right}.days{flex-direction:row;margin-top:6px}.days button{flex:1;padding:13px 4px}.note{color:#55625C;font-size:13px}footer{text-align:center;color:#55625C;font-size:14px;padding:16px 0 8px}footer a{color:#0B6E4F;font-weight:600}`;
