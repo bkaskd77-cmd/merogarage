@@ -23,7 +23,7 @@ import {
   type PartSource,
 } from "@garage/core";
 import { useLocalSearchParams } from "expo-router";
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Alert, Linking, Share } from "react-native";
 import { listJobBattery } from "../../lib/battery";
@@ -64,6 +64,7 @@ import { listJobPhotos } from "../../lib/photos";
 import { JobBattery } from "../../screens/JobBattery";
 import { JobDocuments } from "../../screens/JobDocuments";
 import { PartAskedForm, PartOrderForm, PartStatus, PartsFooter, QUALITY_SOURCE, sellerName, useJobParts } from "../../screens/JobParts";
+import { DeliverForm } from "../../screens/DeliverForm";
 import { JobPayments } from "../../screens/JobPayments";
 import { PurchaseForm } from "../../screens/PurchaseForm";
 import { JobPhotos } from "../../screens/JobPhotos";
@@ -77,7 +78,8 @@ type Mode =
   | { kind: "discount" }
   | { kind: "partOrder"; part: JobPart }
   | { kind: "partAsked"; partIds: string[] }
-  | { kind: "partCost"; part: JobPart; arrival: boolean };
+  | { kind: "partCost"; part: JobPart; arrival: boolean }
+  | { kind: "deliver" };
 
 export default function JobCard() {
   const { t, i18n } = useTranslation();
@@ -95,6 +97,9 @@ export default function JobCard() {
   const [showStatus, setShowStatus] = useState(false);
   const [docsKey, setDocsKey] = useState(0);
   const [confirms, setConfirms] = useState<JobConfirmations | null>(null);
+  // Delivered on udharo: once the receipt exists, offer to send it (the customer confirms the balance and a pay-by date).
+  const [offerReceipt, setOfferReceipt] = useState(false);
+  const shareRef = useRef<() => void>(() => undefined);
   const costs = !!garage && canSeeCosts(garage.role);
   const jp = useJobParts(id, garage?.orgId, job?.status, costs);
 
@@ -123,6 +128,14 @@ export default function JobCard() {
   useEffect(() => {
     void reload();
   }, [reload, queue.version, online]);
+  useEffect(() => {
+    if (!offerReceipt || job?.status !== "delivered" || job.receipt_no == null) return;
+    setOfferReceipt(false);
+    Alert.alert(t("deliver.sendReceipt"), t("deliver.sendReceiptNote"), [
+      { text: t("parts.skip"), style: "cancel" },
+      { text: t("deliver.send"), onPress: () => shareRef.current() },
+    ]);
+  }, [offerReceipt, job, t]);
   useEffect(() => {
     if (garage) listStaff(garage.orgId).then(setStaff).catch(() => setStaff([]));
   }, [garage]);
@@ -243,6 +256,20 @@ export default function JobCard() {
       />
     );
   }
+  if (mode.kind === "deliver") {
+    return (
+      <DeliverForm
+        job={job}
+        role={garage.role}
+        title={t("deliver.title", { plate: job.asset ? plateText(job.asset.identifier_key, lang) : `#${job.number}` })}
+        onCancel={() => setMode({ kind: "view" })}
+        onDelivered={(onUdharo) => {
+          if (onUdharo) setOfferReceipt(true);
+          void done();
+        }}
+      />
+    );
+  }
   if (mode.kind === "details") return <DetailsForm job={job} staff={staff} onDone={done} />;
   if (mode.kind === "discount") return <DiscountForm job={job} onDone={done} />;
 
@@ -289,10 +316,12 @@ export default function JobCard() {
       ...(unbilled.length > 0 ? [t("parts.deliverUnbilled", { names: unbilled.join(", ") })] : []),
       ...(zeroPrice.length > 0 ? [t("parts.deliverZeroPrice", { names: zeroPrice.join(", ") })] : []),
     ];
-    if (notes.length === 0) return moveNow(to);
+    // Money still open: pay now, or deliver on udharo on purpose (owner, 9 Dec 2026).
+    const deliver = () => (job.balance_paisa > 0 ? setMode({ kind: "deliver" }) : void moveNow(to));
+    if (notes.length === 0) return deliver();
     Alert.alert(t("job.deliverCheckTitle"), notes.join("\n"), [
       { text: t("job.addFirst"), style: "cancel" },
-      { text: t("job.deliverAnyway"), onPress: () => void moveNow(to) },
+      { text: t("job.deliverAnyway"), onPress: deliver },
     ]);
   };
   const waiting = !!job.pending && job.number === 0; // made offline, not on the server yet
@@ -317,6 +346,7 @@ export default function JobCard() {
       });
       await Share.share({ message });
     });
+  shareRef.current = () => void share();
   const stop = () =>
     Alert.alert(t("job.stopSharing"), t("job.stopConfirm"), [
       { text: t("common.cancel"), style: "cancel" },
