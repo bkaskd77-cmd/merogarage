@@ -1,13 +1,16 @@
-import type { ColorValue } from "react-native";
+import { Platform, type ColorValue } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 
 /** Simple line icons (no icon font: keeps the app small). Decorative: screen readers use the button label. */
 export type IconName = "today" | "jobs" | "vehicles" | "dues" | "settings" | "plus" | "search" | "back" | "phone" | "camera" | "share" | "check";
 
+// Hidden from screen readers. Phones use the two React Native props; the web preview needs aria-hidden instead.
+const hidden = Platform.OS === "web" ? { "aria-hidden": true } : { accessibilityElementsHidden: true, importantForAccessibility: "no-hide-descendants" as const };
+
 export function Icon({ name, color, size = 24, strokeWidth = 2 }: { name: IconName; color: ColorValue; size?: number; strokeWidth?: number }) {
   const p = { stroke: color, strokeWidth, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, fill: "none" };
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <Svg width={size} height={size} viewBox="0 0 24 24" {...hidden}>
       {name === "today" ? (
         <>
           <Rect {...p} x={3} y={5} width={18} height={16} rx={2} />

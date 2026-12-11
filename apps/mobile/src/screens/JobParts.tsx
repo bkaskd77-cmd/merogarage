@@ -72,6 +72,10 @@ export const sellerName = (sellers: PartSeller[], id: string | null) => (id ? se
 
 /** What the seller promised, as the line's part source. */
 export const QUALITY_SOURCE: Record<PartQuality, PartSource> = { genuine: "genuine_dealer", local: "local_seller", used: "used" };
+/** The other way round: what the bill line says about the part, as the seller's promise. */
+function qualityOf(source: PartSource | null | undefined): PartQuality | undefined {
+  return (Object.keys(QUALITY_SOURCE) as PartQuality[]).find((q) => QUALITY_SOURCE[q] === source);
+}
 
 /** Under a part line: where getting it stands, and the next step as buttons. */
 export function PartStatus({
@@ -328,12 +332,17 @@ export function PartOrderForm({
   name,
   sellers,
   approved,
+  lineSeller,
+  lineSource,
   onDone,
   onSaved,
 }: {
   orgId: string;
   part: JobPart;
   name: string;
+  /** Shop and source already written on the bill line: the order starts with them. */
+  lineSeller?: string | null;
+  lineSource?: PartSource | null;
   /** The customer approved the current estimate (on the link, or in person). */
   approved: boolean;
   sellers: PartSeller[];
@@ -345,8 +354,8 @@ export function PartOrderForm({
   const askedOnce = part.asks.length === 1 ? sellerName(sellers, part.asks[0]!.seller_id) : undefined;
   const [pick, setPick] = useState<ExpectedPick>(part.expected_on ? "other" : "p1");
   const [otherDate, setOtherDate] = useState<string | null>(part.expected_on);
-  const [seller, setSeller] = useState(sellerName(sellers, part.seller_id) ?? askedOnce ?? "");
-  const [quality, setQuality] = useState<PartQuality | undefined>(part.quality ?? undefined);
+  const [seller, setSeller] = useState(sellerName(sellers, part.seller_id) ?? askedOnce ?? lineSeller ?? "");
+  const [quality, setQuality] = useState<PartQuality | undefined>(part.quality ?? qualityOf(lineSource));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 

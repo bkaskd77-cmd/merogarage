@@ -176,7 +176,7 @@ function PickVehicle({ orgId, onPick }: { orgId: string; onPick: (p: Picked) => 
         />
       ))}
       {q.trim() !== "" && rows.length === 0 ? <Note>{t("home.noResults")}</Note> : null}
-      <Button variant="outline" title={t("home.newVehicle")} onPress={() => router.push("/vehicle/new")} />
+      <Button variant="outline" title={t("home.newVehicle")} onPress={() => router.push({ pathname: "/vehicle/new", params: { then: "job" } })} />
     </Screen>
   );
 }

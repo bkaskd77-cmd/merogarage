@@ -24,7 +24,7 @@ import {
   type VehicleKind,
 } from "@garage/core";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Alert, Linking } from "react-native";
 import { listVehicleBattery, type BatteryReading } from "../../lib/battery";
@@ -52,7 +52,7 @@ type Mode = "view" | "edit" | "owner" | VehicleDateKind | "custom";
 export default function VehiclePage() {
   const { t, i18n } = useTranslation();
   const lang = uiLang(i18n.language);
-  const { id, notice } = useLocalSearchParams<{ id: string; notice?: string }>();
+  const { id, notice, then } = useLocalSearchParams<{ id: string; notice?: string; then?: string }>();
   const garage = useGarage();
   const online = useOnlineAgain();
   const [v, setV] = useState<(Vehicle & { pending?: boolean }) | null | undefined>(undefined);
@@ -63,6 +63,17 @@ export default function VehiclePage() {
   const [consent, setConsent] = useState<boolean | null>(null);
   const [pickService, setPickService] = useState(false);
   const [battery, setBattery] = useState<BatteryReading[]>([]);
+  const wentOn = useRef(false);
+
+  // Came from "New job" → "New vehicle": once saved, go straight on to the job for this vehicle.
+  useEffect(() => {
+    if (then !== "job" || wentOn.current || !v?.customer) return;
+    wentOn.current = true;
+    router.replace({
+      pathname: "/job/new",
+      params: { assetId: v.id, customerId: v.customer.id, plateKey: v.identifier_key, customerName: v.customer.name, fuel: v.attributes.fuel ?? "" },
+    });
+  }, [then, v]);
 
   const reload = useCallback(async () => {
     try {

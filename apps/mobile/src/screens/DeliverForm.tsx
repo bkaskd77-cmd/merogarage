@@ -12,7 +12,7 @@ import {
 } from "@garage/core";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { BackHandler } from "react-native";
+import { BackHandler, Platform } from "react-native";
 import { listJobBattery } from "../lib/battery";
 import { errorKey } from "../lib/errors";
 import { relTime, uiLang } from "../lib/format";
@@ -78,6 +78,7 @@ export function DeliverForm({
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    if (Platform.OS === "web") return; // no hardware back button on web
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
       onCancel();
       return true;

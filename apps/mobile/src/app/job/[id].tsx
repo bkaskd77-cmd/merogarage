@@ -24,7 +24,7 @@ import {
 import { useLocalSearchParams } from "expo-router";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, Alert, BackHandler, Linking, Share } from "react-native";
+import { ActivityIndicator, Alert, BackHandler, Linking, Platform, Share } from "react-native";
 import { issueEstimate } from "../../lib/documents";
 import { estimateLink, linkPageReady } from "../../lib/config";
 import { errorKey } from "../../lib/errors";
@@ -128,7 +128,7 @@ export default function JobCard() {
   }, [reload, queue.version, online]);
   // The phone's back button closes a form and returns to the job (or to the delivery screen it came from).
   useEffect(() => {
-    if (mode.kind === "view" || mode.kind === "deliver") return; // the delivery screen handles it itself
+    if (mode.kind === "view" || mode.kind === "deliver" || Platform.OS === "web") return; // the delivery screen handles it itself; web has no back button
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
       setMode(mode.kind === "line" && mode.back === "deliver" ? { kind: "deliver" } : { kind: "view" });
       return true;
@@ -232,12 +232,15 @@ export default function JobCard() {
         },
       ]);
     };
+    const partLine = lines.find((l) => l.id === part.line_id);
     return (
       <PartOrderForm
         orgId={job.org_id}
         part={part}
-        name={lines.find((l) => l.id === part.line_id)?.description ?? part.name}
+        name={partLine?.description ?? part.name}
         approved={approvalState(job) === "approved"}
+        lineSeller={partLine?.seller_name}
+        lineSource={partLine?.part_source}
         sellers={jp.sellers}
         onDone={() => setMode({ kind: "view" })}
         onSaved={(first) => void ordered(first)}

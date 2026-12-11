@@ -10,7 +10,7 @@ import {
   type Fuel,
   type VehicleKind,
 } from "@garage/core";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { errorKey } from "../../lib/errors";
@@ -24,6 +24,7 @@ type Errors = Partial<Record<"plate" | "name" | "phone" | "vehicle" | "form", st
 
 export default function NewVehicle() {
   const { t, i18n } = useTranslation();
+  const { then } = useLocalSearchParams<{ then?: string }>();
   const lang = uiLang(i18n.language);
   const garage = useGarage();
   const [plate, setPlate] = useState("");
@@ -99,7 +100,9 @@ export default function NewVehicle() {
     setBusy(true);
     try {
       const r = await addVehicleAnywhere(garage.orgId, parsed.data);
-      router.replace({ pathname: "/vehicle/[id]", params: { id: r.assetId, notice: r.existed ? "exists" : "" } });
+      // Opened from "New job": go on to the job for this vehicle (an existing vehicle shows its note first).
+      const next = then === "job" && !r.existed ? { then: "job" } : {};
+      router.replace({ pathname: "/vehicle/[id]", params: { id: r.assetId, notice: r.existed ? "exists" : "", ...next } });
     } catch (e) {
       setErrors({ form: t(errorKey(e)) });
       setBusy(false);
