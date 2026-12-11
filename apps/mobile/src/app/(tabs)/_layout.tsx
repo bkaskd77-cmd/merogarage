@@ -7,7 +7,8 @@ import { ActivityIndicator, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSession } from "../../state/session";
 import { Icon } from "../../ui/icons";
-import { colors, fonts } from "../../ui/theme";
+import { tabScreenOptions } from "../../ui/tabBar";
+import { colors } from "../../ui/theme";
 
 /** Bottom tab bar: Today, Jobs, Vehicles, Udharo, Settings. Only for a signed-in user with a garage. */
 export default function TabsLayout() {
@@ -30,13 +31,7 @@ export default function TabsLayout() {
 
   return (
     <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.muted,
-        tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.border, height: 64 + insets.bottom, paddingTop: 6, paddingBottom: 8 + insets.bottom },
-        tabBarLabelStyle: { fontFamily: fonts.semibold, fontSize: 13 },
-      }}
+      screenOptions={tabScreenOptions(insets.bottom)}
     >
       <Tabs.Screen name="today" options={{ title: t("tabs.today"), tabBarIcon: ({ color }) => <Icon name="today" color={color} /> }} />
       <Tabs.Screen name="jobs" options={{ title: t("tabs.jobs"), tabBarIcon: ({ color }) => <Icon name="jobs" color={color} /> }} />

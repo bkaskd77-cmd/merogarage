@@ -30,6 +30,11 @@ type ScreenProps = {
 /** Lets a Field tell its Screen that it got the focus, so the Screen can keep it above the keyboard. */
 const ScreenKeyboard = createContext<{ focused: () => void } | null>(null);
 const KEYBOARD_GAP = 16;
+/** The text field that has the keyboard now (phones only; the web build has no such call, so it gives null). */
+function focusedInput(): HostInstance | null {
+  const state = TextInput.State as Partial<typeof TextInput.State>;
+  return typeof state.currentlyFocusedInput === "function" ? (state.currentlyFocusedInput() ?? null) : null;
+}
 
 export function Screen({ title, subtitle, back, right, fab, onBack, children }: ScreenProps) {
   const { t } = useTranslation();
@@ -47,14 +52,14 @@ export function Screen({ title, subtitle, back, right, fab, onBack, children }: 
   const keyboardTop = useRef<number | null>(null);
   const mine = useRef<HostInstance | null>(null); // the last field focused in this Screen
   const isMine = () => {
-    const input = TextInput.State.currentlyFocusedInput();
+    const input = focusedInput();
     return !!input && input === mine.current;
   };
   const [keyboardPad, setKeyboardPad] = useState(0);
 
   const reveal = useCallback(() => {
     const top = keyboardTop.current;
-    const input = TextInput.State.currentlyFocusedInput();
+    const input = focusedInput();
     if (top == null || !input || input !== mine.current) return;
     input.measureInWindow((_x, y, _w, h) => {
       const hidden = y + h + KEYBOARD_GAP - top;
@@ -87,7 +92,7 @@ export function Screen({ title, subtitle, back, right, fab, onBack, children }: 
   const keyboard = useMemo(
     () => ({
       focused: () => {
-        mine.current = TextInput.State.currentlyFocusedInput() ?? null;
+        mine.current = focusedInput();
         setTimeout(reveal, 60); // moving to the next field while the keyboard is open
       },
     }),
@@ -347,7 +352,7 @@ export function Item({ title, subtitle, right, pill, onPress }: { title: string;
   return (
     <Pressable onPress={onPress} accessibilityRole={onPress ? "button" : undefined} style={({ pressed }) => [s.item, pressed && onPress && s.pressed]}>
       <View style={s.itemTop}>
-        <Text style={s.itemTitle} numberOfLines={1}>
+        <Text style={s.itemTitle} numberOfLines={2}>
           {title}
         </Text>
         {right ? <Text style={s.itemRight}>{right}</Text> : null}

@@ -14,6 +14,20 @@
         "8787"
       ],
       "port": 8787
+    },
+    {
+      "name": "merogarage-mobile-web",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "apps/mobile",
+        "run",
+        "web",
+        "--",
+        "--port",
+        "8082"
+      ],
+      "port": 8082
     }
   ]
 }

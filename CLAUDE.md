@@ -72,6 +72,7 @@ TypeScript everywhere. Expo (React Native, Android first) in `apps/mobile`, the 
 ## Commands
 - install: `npm install` (root; npm workspaces)
 - dev (mobile): `cd apps/mobile` then `npx expo start` (Expo Go; `--tunnel` if the phone can't connect)
+- look check (dev only): in `apps/mobile` run `npx expo start --web --port 8082`, open `/dev` at phone size (360×740) and take screenshots before giving the owner test steps
 - all checks: `npm run check` (typecheck + lint + unit tests); bundle check: `npx expo export --platform android` in `apps/mobile`
 - plate normalizer: edit `packages/core/test/fixtures/plates.json` first, then `node scripts/gen-plate-sql-test.mjs` (regenerates the SQL test; CI fails if it's stale). TS (`packages/core/src/plate.ts`) and SQL (`private.plate_key`) must stay identical.
 - link page (Cloudflare Worker): `npm run dev --workspace @garage/link` (local, port 8787); tests `npm test --workspace @garage/link`; local values in `apps/link/.dev.vars` (see `.dev.vars.example`; SUPABASE_URL + SUPABASE_PUBLISHABLE_KEY, public values, never committed); live values are Wrangler secrets; deploy `npm run deploy --workspace @garage/link`.
